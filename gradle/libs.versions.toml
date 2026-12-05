@@ -1,27 +1,32 @@
 [versions]
 agp = "9.4.1"
 coreKtx = "1.19.1"
-coreSplashscreen = "1.0.1"
+coreSplashscreen = "1.2.0"
 junit = "4.13.2"
 junitVersion = "1.1.5"
 espressoCore = "3.5.1"
 lifecycleRuntimeKtx = "2.11.0"
 activityCompose = "1.13.0"
-kotlin = "2.2.10"
+kotlin = "2.4.20"
 composeBom = "2026.02.01"
+# Ahead of the BOM (1.4.0) for M3 Expressive: FloatingActionButtonMenu, MaterialTheme.motionScheme. Pulls Compose UI 1.12.
+material3 = "1.5.0-beta01"
 hilt = "2.60.1"
 ksp = "2.3.12"
 hiltAndroidx = "1.4.0"
-vietmapSdk = "4.1.1"
-vietmapGeojson = "1.0.0"
-vietmapTurf = "1.0.2"
-okhttp = "4.12.0"
+maplibre = "13.6.1"
+okhttp = "5.5.0"
+morphePatcher = "2.0.0"
+coil = "2.7.0"
+hiltNavigationCompose = "1.2.0"
+webkit = "1.17.0"
+commonsLogging = "1.4.0"
 gson = "2.14.0"
 navigationCompose = "2.10.2"
 datastore = "1.2.1"
-kotlinxSerialization = "1.9.0"
+kotlinxSerialization = "1.11.0"
 materialIcons = "1.7.8"
-coroutines = "1.9.0"
+coroutines = "1.11.0"
 detekt = "2.0.0-alpha.6"
 ktlintGradle = "14.2.0"
 ktlint = "1.8.0"
@@ -41,14 +46,13 @@ androidx-compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-toolin
 androidx-compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 androidx-compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 androidx-compose-ui-test-junit4 = { group = "androidx.compose.ui", name = "ui-test-junit4" }
-androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3" }
+androidx-compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
 androidx-hilt-lifecycle-viewmodel-compose = { group = "androidx.hilt", name = "hilt-lifecycle-viewmodel-compose", version.ref = "hiltAndroidx" }
-vietmap-maps-sdk = { group = "com.github.vietmap-company", name = "maps-sdk-android", version.ref = "vietmapSdk" }
-vietmap-services-geojson = { group = "com.github.vietmap-company", name = "vietmap-services-geojson-android", version.ref = "vietmapGeojson" }
-vietmap-services-turf = { group = "com.github.vietmap-company", name = "vietmap-services-turf-android", version.ref = "vietmapTurf" }
+maplibre-android = { group = "org.maplibre.gl", name = "android-sdk-opengl", version.ref = "maplibre" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+morphe-patcher = { group = "app.morphe", name = "morphe-patcher", version.ref = "morphePatcher" }
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 androidx-navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }
 androidx-datastore-preferences = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
@@ -56,6 +60,14 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-coroutines-test = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-test", version.ref = "coroutines" }
 androidx-compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIcons" }
 androidx-lifecycle-runtime-compose ={ group = "androidx.lifecycle", name = "lifecycle-runtime-compose", version.ref = "lifecycleRuntimeKtx" }
+
+androidx-compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
+androidx-hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version.ref = "hiltNavigationCompose" }
+androidx-lifecycle-viewmodel-compose = { group = "androidx.lifecycle", name = "lifecycle-viewmodel-compose", version.ref = "lifecycleRuntimeKtx" }
+androidx-webkit = { group = "androidx.webkit", name = "webkit", version.ref = "webkit" }
+coil-compose = { group = "io.coil-kt", name = "coil-compose", version.ref = "coil" }
+commons-logging = { group = "commons-logging", name = "commons-logging", version.ref = "commonsLogging" }
+kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutines" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

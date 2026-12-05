@@ -32,6 +32,26 @@ object NaviLite {
         return out.array()
     }
 
+    /**
+     * UTF-8 as Garmin's packer sends it (djinni's jniUTF8FromString, no folding), cut to [maxBytes] on a whole
+     * character; control characters dropped, runs of spaces folded.
+     */
+    fun dashUtf8(text: String, maxBytes: Int = MAX_STRING): ByteArray {
+        val clean = text.replace(Regex("\\p{Cc}"), "").replace(Regex(" {2,}"), " ").trim()
+        val out = StringBuilder()
+        var size = 0
+        var i = 0
+        while (i < clean.length) {
+            val cp = clean.codePointAt(i)
+            val n = String(Character.toChars(cp)).toByteArray(Charsets.UTF_8).size
+            if (size + n > maxBytes) break
+            out.appendCodePoint(cp)
+            size += n
+            i += Character.charCount(cp)
+        }
+        return out.toString().toByteArray(Charsets.UTF_8)
+    }
+
     /** Diacritic-free printable ASCII, the only text the dash renders. Truncated to [maxBytes]. */
     fun dashAscii(text: String, maxBytes: Int = MAX_STRING): ByteArray {
         val folded = Normalizer.normalize(text.replace('đ', 'd').replace('Đ', 'D'), Normalizer.Form.NFD)

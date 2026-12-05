@@ -1,0 +1,138 @@
+package com.lampp.nmaxconnect.feature.map.web
+
+import android.content.Context
+import android.util.Log
+import android.webkit.CookieManager
+import android.webkit.WebView
+import com.lampp.nmaxconnect.feature.map.core.config.CalibrationStore
+import com.lampp.nmaxconnect.feature.map.core.data.google.SearchPb
+import com.lampp.nmaxconnect.feature.map.core.data.google.parse.PopularTimesParser
+import com.lampp.nmaxconnect.feature.map.core.model.Place
+import com.lampp.nmaxconnect.feature.map.core.model.PlaceDetails
+import dagger.hilt.android.qualifiers.ApplicationContext
+import java.net.URLEncoder
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+/**
+ * Fetches a place's **popular-times** histogram through a hidden [WebView] - the
+ * same trick as [WebPhotoFetcher], and for the same reason: the keyless `/search`
+ * over OkHttp is **bot-degraded** (TLS-fingerprint) and strips the `[84]`
+ * histogram, so we'd wrongly concluded popular times was login-gated. A WebView is
+ * real Chromium, so its same-origin search comes back undegraded - the full
+ * ~240 KB response *with* `[84]` - for an anonymous, no-login session (proven
+ * on-device 2026-06-19; photos work the same way).
+ *
+ * Warms google.com → maps.google.com (an established anonymous session matters here
+ * - a freshly-seeded one still gets a stub), then runs a same-origin `fetch` of the
+ * exact search URL the app already builds and parses it with [PopularTimesParser].
+ * Best-effort + lazy: any failure returns null and the sheet just omits the section.
+ */
+@Singleton
+class WebPopularTimesFetcher @Inject constructor(
+    @ApplicationContext context: Context,
+    private val calibration: CalibrationStore,
+) : HiddenWebView(context, "popular") {
+    @Volatile private var warm: CompletableDeferred<Unit>? = null
+    private var warmFinishes = 0
+
+    /** Rich details for [place] (popular times + editorial/owner descriptions), or
+     *  null on any failure / nothing extra for it. */
+    suspend fun fetch(place: Place): PlaceDetails? {
+        if (place.name.isBlank()) return null
+        val cal = calibration.current()
+        // A *specific* query (name + address) is essential: a bare-name search comes back as a
+        // 20-result [64] list trimmed of [84], while name+address resolves to the single focused
+        // result that keeps the histogram. Thread it through BOTH the pb's !1s query block and the
+        // q= param so they agree.
+        val query = specificQuery(place)
+        val pb = SearchPb.build(query, place.location, cal.searchPb)
+        val url = "${cal.searchEndpoint}&q=${enc(query)}&pb=${enc(pb)}"
+        val raw = session {
+            request(TOTAL_TIMEOUT_MS) { id ->
+                ensureWarm()
+                evaluate(script(id, url))
+            }
+        }
+        val d = if (raw.isNullOrEmpty()) null
+        else runCatching { PopularTimesParser.parse(raw, place.featureId, cal.paths) }.getOrNull()
+        Log.i(TAG, "popular: raw=${raw?.length ?: -1} parsed=${d != null} times=${d?.popularTimes != null}")
+        return d
+    }
+
+    /** name + address (commas dropped - the geocoder resolves the flat form most
+     *  reliably), or name alone if we have no address. The address pins the query to
+     *  the one place so Google returns a single focused result with `[84]`, not the
+     *  histogram-less 20-result list a bare name yields. */
+    private fun specificQuery(place: Place): String {
+        val addr = place.address?.replace(',', ' ')?.replace(Regex("\\s+"), " ")?.trim()
+        return if (addr.isNullOrBlank()) place.name else "${place.name} $addr"
+    }
+
+    /** Warm google.com -> maps once. The two-step establishes a real NID; a freshly
+     *  consent-seeded session still gets a degraded (histogram-less) search. The page-finish
+     *  callback drives it: first finish loads the maps warm URL, the second settles it. */
+    private suspend fun ensureWarm() = withContext(Dispatchers.Main) {
+        warm?.let { it.await(); return@withContext }
+        val w = CompletableDeferred<Unit>()
+        warm = w
+        warmFinishes = 0
+        val wv = ensureWebView()
+        wv.loadUrl("https://www.google.com/?hl=en&gl=us")
+        main.postDelayed({ if (!w.isCompleted) w.complete(Unit) }, MAX_WARM_MS)
+        w.await()
+        // The surrounding session() pauses the view once the fetch is done.
+    }
+
+    override fun configure(view: WebView) {
+        val cm = CookieManager.getInstance()
+        cm.setAcceptCookie(true)
+        cm.setCookie("https://www.google.com", "SOCS=CAESHAgBEhIaAB; path=/; domain=.google.com")
+        cm.setCookie("https://www.google.com", "CONSENT=YES+; path=/; domain=.google.com")
+        cm.setAcceptThirdPartyCookies(view, true)
+    }
+
+    override fun onPageFinished(view: WebView, url: String?, requestId: String) {
+        val w = warm ?: return
+        if (w.isCompleted) return
+        warmFinishes++
+        when (warmFinishes) {
+            1 -> main.postDelayed({ view.loadUrl(calibration.current().sessionWarmUrl) }, 500)
+            else -> main.postDelayed({ if (!w.isCompleted) w.complete(Unit) }, SETTLE_MS)
+        }
+    }
+
+    override fun onReaped() {
+        warm = null // the next fetch re-runs the warm sequence
+    }
+
+    private fun script(id: String, url: String): String {
+        val u = jsStr(url)
+        val idj = jsStr(id)
+        return """
+            (function(){
+              try {
+                fetch($u, {credentials:"include", headers:{"accept-language":"en-US,en;q=0.9"}})
+                  .then(function(r){ return r.text(); })
+                  .then(function(t){ MapBridge.onResult($idj, t.slice(0, 2000000)); })
+                  .catch(function(e){ MapBridge.onResult($idj, ""); });
+              } catch(e){ MapBridge.onResult($idj, ""); }
+            })();
+        """.trimIndent()
+    }
+
+    private fun jsStr(s: String): String =
+        "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+
+    private fun enc(s: String): String = URLEncoder.encode(s, "UTF-8")
+
+    private companion object {
+        const val TAG = "MapWeb"
+        const val TOTAL_TIMEOUT_MS = 22_000L
+        const val SETTLE_MS = 1_200L
+        const val MAX_WARM_MS = 9_000L
+    }
+}

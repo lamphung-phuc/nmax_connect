@@ -1,0 +1,2 @@
+# PatcherMain runs only on the PC (:app:patchPrebuilt); its patcher libraries are compileOnly, so R8 drops it.
+-dontwarn app.morphe.**

@@ -12,7 +12,7 @@ object TurnIcons {
     const val U_TURN_LEFT = 36
 
     fun forManeuver(m: Maneuver): Int {
-        if (m.text.contains("quay đầu", ignoreCase = true)) return U_TURN_LEFT // no sign value for U-turns
+        if (m.isUTurn) return U_TURN_LEFT
         return when (m.sign) {
             -3 -> 32
             -2 -> 34
@@ -39,15 +39,23 @@ fun dashDistance(meters: Double): Pair<Float, String> =
  */
 class DashNavMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
     private var navigating = false
+    private var navMode: Boolean? = null
     private var lastTurn: Any? = null
     private var lastEta: Pair<Int, Int>? = null
-    private var lastRoad: String? = null
 
-    fun update(progress: NavProgress, nowMs: Long): List<ByteArray> {
+    /**
+     * [dashNavMode]: the dash's own navigation mode (2=1), which shows our ETA in its bottom bar instead of "--:--".
+     * Only with Zoom buttons Off (image type 1): in that mode the handlebar zoom stops sending 51/52 (bike logs
+     * 2026-11-08), and type 1 sends none anyway. Turning it on resends the turn and ETA after it.
+     */
+    fun update(progress: NavProgress, nowMs: Long, dashNavMode: Boolean = false): List<ByteArray> {
         val out = mutableListOf<ByteArray>()
-        if (!navigating) {
-            out += TftMessages.navigationStatus(true)
-            navigating = true
+        navigating = true
+        if (dashNavMode != navMode) {
+            out += TftMessages.navigationStatus(dashNavMode)
+            navMode = dashNavMode
+            lastTurn = null
+            lastEta = null
         }
 
         val target = progress.next ?: progress.current
@@ -67,10 +75,6 @@ class DashNavMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
             lastEta = eta
         }
 
-        if (progress.current.street != lastRoad) {
-            out += TftMessages.currentRoadName(progress.current.street)
-            lastRoad = progress.current.street
-        }
         return out
     }
 
@@ -84,8 +88,8 @@ class DashNavMapper(private val zone: ZoneId = ZoneId.systemDefault()) {
     /** Forget what was sent (e.g. a new TFT session): the next update resends everything. */
     fun reset() {
         navigating = false
+        navMode = null
         lastTurn = null
         lastEta = null
-        lastRoad = null
     }
 }

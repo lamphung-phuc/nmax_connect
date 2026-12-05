@@ -17,6 +17,8 @@ import androidx.compose.material.icons.outlined.Directions
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TwoWheeler
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -43,19 +45,25 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.lampp.nmaxconnect.R
-import com.lampp.nmaxconnect.core.bike.BikeLinkRepository
-import com.lampp.nmaxconnect.core.bike.BikeLinkState
+import com.lampp.nmaxconnect.core.maintenance.ServiceItem
 import com.lampp.nmaxconnect.core.places.SharedLocationInbox
 import com.lampp.nmaxconnect.core.settings.AppSettingsRepository
+import com.lampp.nmaxconnect.core.update.UpdateRepository
 import com.lampp.nmaxconnect.feature.bike.BikeRoute
+import com.lampp.nmaxconnect.feature.bike.MaintenanceHistoryRoute
+import com.lampp.nmaxconnect.feature.bike.ServiceDetailRoute
 import com.lampp.nmaxconnect.feature.debug.DebugLinkRoute
 import com.lampp.nmaxconnect.feature.home.HomeRoute
-import com.lampp.nmaxconnect.feature.navigate.NavigateRoute
-import com.lampp.nmaxconnect.feature.navigate.WarmNavigateMap
-import com.lampp.nmaxconnect.feature.navigate.rememberNavigateMapHolder
+import com.lampp.nmaxconnect.feature.navigate.MapSettingsRoute
+import com.lampp.nmaxconnect.feature.navigate.MapTab
 import com.lampp.nmaxconnect.feature.onboarding.OnboardingRoute
+import com.lampp.nmaxconnect.feature.settings.CreditsScreen
 import com.lampp.nmaxconnect.feature.settings.SettingsRoute
+import com.lampp.nmaxconnect.feature.trips.TripDetailRoute
+import com.lampp.nmaxconnect.feature.trips.TripsRoute
+import com.lampp.nmaxconnect.feature.vehicle.DashEditorRoute
 import com.lampp.nmaxconnect.feature.vehicle.VehicleRoute
 import com.lampp.nmaxconnect.ui.theme.AppMotion
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -79,6 +87,20 @@ import kotlinx.serialization.Serializable
 
 @Serializable data object DebugDestination
 
+@Serializable data object CreditsDestination
+
+@Serializable data class MapSettingsDestination(val voiceLibrary: Boolean = false)
+
+@Serializable data class ServiceDestination(val item: ServiceItem)
+
+@Serializable data object TripsDestination
+
+@Serializable data class DashEditorDestination(val waze: Boolean)
+
+@Serializable data object MaintenanceDestination
+
+@Serializable data class TripDestination(val startMs: Long)
+
 private enum class TopLevel(
     val route: Any,
     val routeClass: KClass<*>,
@@ -98,13 +120,9 @@ enum class AppStage { LOADING, ONBOARDING, MAIN }
 @HiltViewModel
 class AppViewModel @Inject constructor(
     settingsRepository: AppSettingsRepository,
-    sharedInbox: SharedLocationInbox,
-    linkRepository: BikeLinkRepository,
+    private val sharedInbox: SharedLocationInbox,
+    private val updateRepository: UpdateRepository,
 ) : ViewModel() {
-    /** The dash is linked, so it shows the map while guiding and the phone can leave its own out. */
-    val dashConnected: StateFlow<Boolean> = linkRepository.state
-        .map { it is BikeLinkState.Ready }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
 
     /** A shared place is waiting; the Navigate tab takes it once shown. */
     val sharePending: StateFlow<Boolean> = sharedInbox.text
@@ -114,6 +132,18 @@ class AppViewModel @Inject constructor(
     val stage: StateFlow<AppStage> = settingsRepository.settings
         .map { if (it.onboardingDone) AppStage.MAIN else AppStage.ONBOARDING }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppStage.LOADING)
+
+    val pendingUpdates: StateFlow<Int> = updateRepository.pending
+
+    /** A patched app's update prompt opened the app: Settings shows the Waze/Maps NMAX rows. */
+    val openUpdates: StateFlow<Boolean> = updateRepository.openRequest
+
+    fun onUpdatesOpened() = updateRepository.takeOpen()
+
+    /** The tab is open and Map has the share; clearing lets the next share open the tab again. */
+    fun onShareOpened() {
+        sharedInbox.take()
+    }
 }
 
 /** App root: onboarding until it's done, then the tabbed main area. */
@@ -121,25 +151,41 @@ class AppViewModel @Inject constructor(
 fun NmaxApp(viewModel: AppViewModel = hiltViewModel()) {
     val stage by viewModel.stage.collectAsStateWithLifecycle()
     val sharePending by viewModel.sharePending.collectAsStateWithLifecycle()
-    val dashConnected by viewModel.dashConnected.collectAsStateWithLifecycle()
+    val pendingUpdates by viewModel.pendingUpdates.collectAsStateWithLifecycle()
+    val openUpdates by viewModel.openUpdates.collectAsStateWithLifecycle()
     AnimatedContent(targetState = stage, transitionSpec = { AppMotion.fadeThrough() }, label = "stage") {
         when (it) {
             AppStage.LOADING -> Unit // DataStore answers within a frame or two; avoids flashing onboarding
             AppStage.ONBOARDING -> OnboardingRoute()
-            AppStage.MAIN -> MainArea(sharePending, dashConnected)
+            AppStage.MAIN -> MainArea(sharePending, pendingUpdates, viewModel::onShareOpened, openUpdates, viewModel::onUpdatesOpened)
         }
     }
 }
 
 @Composable
-private fun MainArea(sharePending: Boolean, dashConnected: Boolean) {
+private fun MainArea(
+    sharePending: Boolean,
+    pendingUpdates: Int,
+    onShareOpened: () -> Unit,
+    openUpdates: Boolean,
+    onUpdatesOpened: () -> Unit,
+) {
     val navController = rememberNavController()
-    LaunchedEffect(sharePending) { if (sharePending) navController.navigateToTab(NavigateDestination) }
+    LaunchedEffect(sharePending) {
+        if (sharePending) {
+            navController.navigateToTab(NavigateDestination)
+            onShareOpened()
+        }
+    }
+    LaunchedEffect(openUpdates) {
+        if (openUpdates) {
+            navController.navigateToTab(SettingsDestination)
+            onUpdatesOpened()
+        }
+    }
     val entry by navController.currentBackStackEntryAsState()
     val destination = entry?.destination
     val onTab = TopLevel.entries.any { tab -> destination?.hasRoute(tab.routeClass) == true }
-    // Outside the NavHost: tab switches dispose the Navigate screen, not its map.
-    val navigateMap = rememberNavigateMapHolder()
 
     Scaffold(
         bottomBar = {
@@ -151,7 +197,16 @@ private fun MainArea(sharePending: Boolean, dashConnected: Boolean) {
                         NavigationBarItem(
                             selected = selected,
                             onClick = { navController.navigateToTab(tab.route) },
-                            icon = { Icon(if (selected) tab.icon else tab.unselectedIcon, contentDescription = null) },
+                            icon = {
+                                val icon = if (selected) tab.icon else tab.unselectedIcon
+                                if (tab == TopLevel.SETTINGS && pendingUpdates > 0) {
+                                    BadgedBox(badge = { Badge() }) {
+                                        Icon(icon, contentDescription = null)
+                                    }
+                                } else {
+                                    Icon(icon, contentDescription = null)
+                                }
+                            },
                             label = { Text(stringResource(tab.label)) },
                         )
                     }
@@ -159,44 +214,92 @@ private fun MainArea(sharePending: Boolean, dashConnected: Boolean) {
             }
         },
     ) { padding ->
-        WarmNavigateMap(navigateMap) // under the NavHost, which draws over it
         // Screens draw their own top bar; only the bottom bar's space is taken here.
         val bottom = PaddingValues(bottom = padding.calculateBottomPadding())
         NavHost(
             navController = navController,
             startDestination = HomeDestination,
             modifier = Modifier.padding(bottom).consumeWindowInsets(bottom),
-            // Tabs are peers (fade through); Debug is a level below Settings (shared axis X, also on predictive back).
-            enterTransition = { if (targetState.isDebug()) AppMotion.forwardEnter else AppMotion.fadeThroughEnter },
-            exitTransition = { if (targetState.isDebug()) AppMotion.forwardExit else AppMotion.fadeThroughExit },
-            popEnterTransition = { if (initialState.isDebug()) AppMotion.backwardEnter else AppMotion.fadeThroughEnter },
-            popExitTransition = { if (initialState.isDebug()) AppMotion.backwardExit else AppMotion.fadeThroughExit },
+            // Tabs are peers (fade through); Debug, a service part and rides are a level below their tab
+            // (shared axis X, also on predictive back).
+            enterTransition = { if (targetState.isPushed()) AppMotion.forwardEnter else AppMotion.fadeThroughEnter },
+            exitTransition = { if (targetState.isPushed()) AppMotion.forwardExit else AppMotion.fadeThroughExit },
+            popEnterTransition = { if (initialState.isPushed()) AppMotion.backwardEnter else AppMotion.fadeThroughEnter },
+            popExitTransition = { if (initialState.isPushed()) AppMotion.backwardExit else AppMotion.fadeThroughExit },
+            // The back gesture has its own pair (default: a shrinking card); it scrubs the same slide back instead.
+            predictivePopEnterTransition = { if (initialState.isPushed()) AppMotion.backGestureEnter else AppMotion.fadeThroughEnter },
+            predictivePopExitTransition = { if (initialState.isPushed()) AppMotion.backGestureExit else AppMotion.fadeThroughExit },
         ) {
             composable<HomeDestination> {
-                HomeRoute(onChooseBike = {
-                    navController.navigateToTab(SettingsDestination)
-                    navController.currentBackStackEntry?.savedStateHandle?.set(PICK_BIKE, true)
-                })
+                HomeRoute(
+                    onChooseBike = {
+                        navController.navigateToTab(SettingsDestination)
+                        navController.currentBackStackEntry?.savedStateHandle?.set(PICK_BIKE, true)
+                    },
+                    onOpenTrip = { navController.navigate(TripDestination(it)) },
+                )
             }
             composable<NavigateDestination> {
                 StayOnTab()
-                NavigateRoute(navigateMap, dashConnected)
+                MapTab(
+                    onOpenVoiceLibrary = { navController.navigate(MapSettingsDestination(voiceLibrary = true)) },
+                    onOpenSettings = { navController.navigate(MapSettingsDestination()) },
+                    // Installing Waze or Google Maps NMAX lives with the dash map choice in Settings.
+                    onOpenPatchedApps = { navController.navigateToTab(SettingsDestination) },
+                )
             }
             composable<BikeDestination> {
                 StayOnTab()
-                BikeRoute()
+                BikeRoute(
+                    onOpenService = { navController.navigate(ServiceDestination(it)) },
+                    onOpenTrip = { navController.navigate(TripDestination(it)) },
+                    onOpenTrips = { navController.navigate(TripsDestination) },
+                    onOpenMaintenance = { navController.navigate(MaintenanceDestination) },
+                )
             }
             composable<VehicleDestination> {
                 StayOnTab()
-                VehicleRoute()
+                VehicleRoute(
+                    onCustomize = { navController.navigate(DashEditorDestination(it)) },
+                    onInstall = { navController.navigateToTab(SettingsDestination) },
+                )
             }
             composable<SettingsDestination> { entry ->
                 StayOnTab()
                 // One shot: Home's "Choose bike" lands here with the picker already open.
                 val pickBike = remember { entry.savedStateHandle.remove<Boolean>(PICK_BIKE) == true }
-                SettingsRoute(onOpenDebug = { navController.navigate(DebugDestination) }, openBikePicker = pickBike)
+                SettingsRoute(
+                    onOpenDebug = { navController.navigate(DebugDestination) },
+                    onOpenCredits = { navController.navigate(CreditsDestination) },
+                    openBikePicker = pickBike,
+                )
             }
+            composable<MapSettingsDestination> { entry ->
+                val destination = entry.toRoute<MapSettingsDestination>()
+                MapSettingsRoute(
+                    openVoiceLibrary = destination.voiceLibrary,
+                    navigateUp = navController::navigateUp,
+                    onShowMap = { navController.navigateToTab(NavigateDestination) },
+                )
+            }
+            composable<DashEditorDestination> { DashEditorRoute(navigateUp = navController::navigateUp) }
             composable<DebugDestination> { DebugLinkRoute(navigateUp = navController::navigateUp) }
+            composable<CreditsDestination> { CreditsScreen(navigateUp = navController::navigateUp) }
+            composable<ServiceDestination> { entry ->
+                ServiceDetailRoute(entry.toRoute<ServiceDestination>().item, navigateUp = navController::navigateUp)
+            }
+            composable<MaintenanceDestination> {
+                MaintenanceHistoryRoute(
+                    onOpenService = { navController.navigate(ServiceDestination(it)) },
+                    navigateUp = navController::navigateUp,
+                )
+            }
+            composable<TripsDestination> {
+                TripsRoute(onOpenTrip = { navController.navigate(TripDestination(it)) }, navigateUp = navController::navigateUp)
+            }
+            composable<TripDestination> { entry ->
+                TripDetailRoute(entry.toRoute<TripDestination>().startMs, navigateUp = navController::navigateUp)
+            }
         }
     }
 }
@@ -210,7 +313,18 @@ private fun StayOnTab() = BackHandler { }
 
 private const val PICK_BIKE = "pickBike"
 
-private fun NavBackStackEntry.isDebug() = destination.hasRoute(DebugDestination::class)
+private fun NavBackStackEntry.isPushed() = PUSHED.any { destination.hasRoute(it) }
+
+private val PUSHED = listOf(
+    DashEditorDestination::class,
+    DebugDestination::class,
+    CreditsDestination::class,
+    MapSettingsDestination::class,
+    ServiceDestination::class,
+    MaintenanceDestination::class,
+    TripsDestination::class,
+    TripDestination::class,
+)
 
 /** Standard tab switch: one copy of each tab, state saved/restored, back exits from the start tab. */
 private fun NavHostController.navigateToTab(route: Any) = navigate(route) {

@@ -72,8 +72,16 @@ class DashMusic @Inject constructor(
         // Bike-test aid: everything the dash sends except the 100 ms data pushes and keep-alives.
         if (BuildConfig.DEBUG) {
             launch {
+                val lastCan = HashMap<Int, ByteArray>()
+                val lastInfo = HashMap<Int, ByteArray>()
                 ccu.events.collect {
-                    if (it !is CcuEvent.VehicleInformation && it !is CcuEvent.AliveCheck) Log.d(TAG, "CCU event: $it")
+                    when (it) {
+                        is CcuEvent.AliveCheck -> Unit
+                        // Changes only, so a dash toggle (TCS) stands out from the steady pushes.
+                        is CcuEvent.Can -> logChanges("CAN", it.frames, lastCan)
+                        is CcuEvent.VehicleInformation -> logChanges("info ${it.server}", it.records, lastInfo)
+                        else -> Log.d(TAG, "CCU event: $it")
+                    }
                 }
             }
         }
@@ -86,6 +94,15 @@ class DashMusic @Inject constructor(
             }
             val now = snapshot()
             if (!now.sameAs(sent)) sent = now.takeIf { ccu.send(now.payload()) }
+        }
+    }
+
+    private fun logChanges(kind: String, frames: Map<Int, ByteArray>, last: MutableMap<Int, ByteArray>) {
+        frames.forEach { (id, bytes) ->
+            if (!last[id].contentEquals(bytes)) {
+                last[id] = bytes
+                Log.d(TAG, "$kind 0x%x: %s".format(id, bytes.joinToString(" ") { b -> "%02x".format(b) }))
+            }
         }
     }
 

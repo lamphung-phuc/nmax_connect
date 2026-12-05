@@ -9,11 +9,14 @@ import com.lampp.nmaxconnect.core.maintenance.ServiceItem
 import com.lampp.nmaxconnect.core.maintenance.ServiceRecord
 import com.lampp.nmaxconnect.core.maintenance.kmLeft
 import com.lampp.nmaxconnect.core.maintenance.lastChangeKm
+import com.lampp.nmaxconnect.core.trips.RideMapSource
+import com.lampp.nmaxconnect.core.trips.Trip
+import com.lampp.nmaxconnect.core.trips.TripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -23,12 +26,16 @@ data class BikeUiState(
     val loaded: Boolean = false,
     val odoKm: Double? = null,
     val services: List<ServiceRow> = ServiceItem.entries.map { ServiceRow(it, it.defaultKm) },
+    /** Riding log, newest first. */
+    val trips: List<Trip> = emptyList(),
 )
 
 data class ServiceRow(
     val item: ServiceItem,
     val intervalKm: Int,
     val record: ServiceRecord? = null,
+    /** Every logged change, oldest first. */
+    val history: List<ServiceRecord> = emptyList(),
     /** Km of the last change; 0 when never recorded. */
     val lastChangeKm: Double = 0.0,
     val kmLeft: Double? = null,
@@ -38,18 +45,22 @@ data class ServiceRow(
 )
 
 sealed interface BikeUiAction {
-    /** Changed now, at [odoKm]. */
-    data class Reset(val item: ServiceItem, val odoKm: Double) : BikeUiAction
+    /** Logs a change (a reset, or the undo of a removal). */
+    data class AddRecord(val item: ServiceItem, val record: ServiceRecord) : BikeUiAction
 
-    /** Puts back what a reset replaced (null = never recorded). */
-    data class UndoReset(val item: ServiceItem, val previous: ServiceRecord?) : BikeUiAction
+    /** Removes a logged change (from the history, or the undo of a reset). */
+    data class RemoveRecord(val item: ServiceItem, val record: ServiceRecord) : BikeUiAction
 
     data class SaveSettings(val item: ServiceItem, val lastChangeKm: Double, val intervalKm: Int) : BikeUiAction
+
+    data class DeleteTrip(val trip: Trip) : BikeUiAction
+    data class RestoreTrip(val trip: Trip) : BikeUiAction
 }
 
-fun bikeUiState(garage: Garage) = BikeUiState(
+fun bikeUiState(garage: Garage, trips: List<Trip> = emptyList()) = BikeUiState(
     loaded = true,
     odoKm = garage.odoKm,
+    trips = trips,
     services = ServiceItem.entries.map { item ->
         val intervalKm = garage.intervalKm(item)
         val kmLeft = garage.kmLeft(item)
@@ -57,6 +68,7 @@ fun bikeUiState(garage: Garage) = BikeUiState(
             item = item,
             intervalKm = intervalKm,
             record = garage.services[item],
+            history = garage.history[item].orEmpty(),
             lastChangeKm = garage.lastChangeKm(item),
             kmLeft = kmLeft,
             overdue = (kmLeft ?: 0.0) < 0,
@@ -68,18 +80,21 @@ fun bikeUiState(garage: Garage) = BikeUiState(
 @HiltViewModel
 class BikeViewModel @Inject constructor(
     private val repository: MaintenanceRepository,
+    private val trips: TripRepository,
 ) : ViewModel() {
-    val uiState: StateFlow<BikeUiState> = repository.garage
-        .map(::bikeUiState)
+    val maps: RideMapSource = trips
+
+    val uiState: StateFlow<BikeUiState> = combine(repository.garage, trips.trips, ::bikeUiState)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), BikeUiState())
 
     fun onAction(action: BikeUiAction) {
         viewModelScope.launch {
             when (action) {
-                is BikeUiAction.Reset -> repository.setRecord(action.item, ServiceRecord(action.odoKm))
-                is BikeUiAction.UndoReset -> repository.setRecord(action.item, action.previous)
-                is BikeUiAction.SaveSettings ->
-                    repository.saveService(action.item, ServiceRecord(action.lastChangeKm), action.intervalKm)
+                is BikeUiAction.AddRecord -> repository.addRecord(action.item, action.record)
+                is BikeUiAction.RemoveRecord -> repository.removeRecord(action.item, action.record)
+                is BikeUiAction.SaveSettings -> repository.saveService(action.item, action.lastChangeKm, action.intervalKm)
+                is BikeUiAction.DeleteTrip -> trips.delete(action.trip.startMs)
+                is BikeUiAction.RestoreTrip -> trips.restore(action.trip)
             }
         }
     }

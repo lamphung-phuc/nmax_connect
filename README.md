@@ -6,7 +6,7 @@
 
 # NmaxConnect
 
-An Android app that brings navigation and phone features to the TFT dash of Yamaha bikes (NMAX, XMAX), without Y-Connect. It talks to the dash and the bike's control unit (CCU) over Bluetooth and streams a live VietMap map with turn-by-turn guidance to the dash.
+An Android app that brings navigation and phone features to the TFT dash of Yamaha bikes (NMAX, XMAX), without Y-Connect. It talks to the dash and the bike's control unit (CCU) over Bluetooth and streams a live map with turn-by-turn guidance to the dash.
 
 Website: https://lamphung-phuc.github.io/nmax_connect/
 
@@ -33,16 +33,18 @@ Website: https://lamphung-phuc.github.io/nmax_connect/
 ### Navigate
 <img src="docs/screenshots/search.png" alt="Search" width="180" align="right">
 
-- Interactive VietMap: GPS puck, day/night style, follow camera with tilt while guiding.
+- Interactive map (MapLibre with OpenFreeMap): GPS puck, day/night style, follow camera with tilt while guiding.
 - Place search with live suggestions sorted nearest first, Home / Work / saved places as chips on the map, recent places, long-press to drop a pin.
 - Share a place from Google Maps to open it in the app.
-- Up to 3 motorcycle route options (time, distance, main roads, traffic), live congestion colors.
+- Motorbike routes from Google's two-wheeler mode with live congestion colors; other routes stay on the map while guiding.
 - Turn-by-turn guidance on the phone and on the dash, with automatic rerouting.
 
 <br clear="right">
 
 ### Dash
 - Live map streamed to the dash: track-up camera, speed-based zoom, zoom with the dash buttons, passed route greyed out.
+- **Dash map** (Settings → Map): Auto, Waze NMAX, Google Maps NMAX or OpenStreetMap. Auto shows OpenStreetMap until Waze NMAX or Google Maps NMAX starts navigating, then shows that app. Details: [docs/dash-map-apps.md](docs/dash-map-apps.md).
+- **Waze NMAX** is stock Waze patched on the phone. **Google Maps NMAX** is Google Maps patched with MicroG-RE inside. Their map, turns and alerts go to the dash, and the handlebar + and − zoom them.
 - **Turns** panel: next turn arrow, distance and street.
 - **Bike stats** panel while navigating: air and engine temperature, battery voltage, instant fuel economy (km/L), each switchable.
 - Pick a destination from the dash menu: Home, Work, favourites, or gas stations within 5 km.
@@ -60,6 +62,7 @@ Website: https://lamphung-phuc.github.io/nmax_connect/
 - Offline map of your area (30 × 30 km) for riding without signal.
 - Help (**?**) on every screen with illustrated tips.
 - Tap **Settings → Version** to check for an update: shows what's new and downloads the APK from the latest release.
+- **In-app patcher**: Settings → Map installs and updates Waze NMAX and Google Maps NMAX. It downloads the app from APKMirror, patches, signs and installs it on the phone. Details: [docs/in-app-patcher.md](docs/in-app-patcher.md).
 - English and Vietnamese, Material 3 with light/dark theme.
 
 ## Build
@@ -72,8 +75,6 @@ Requirements: JDK 17+, Android SDK (compile/target 37, min 26).
 ./gradlew detekt ktlintCheck  # lint (also the pre-commit hook: git config core.hooksPath .githooks)
 ```
 
-Keys go in the gitignored `local.properties`; see [docs/setup-keys.md](docs/setup-keys.md). Routing and search go through a Cloudflare Worker that holds the VietMap API key: [`proxy/vietmap`](proxy/vietmap) (`node --test proxy/vietmap/test/index.test.mjs`, deploy with `npx wrangler deploy`).
-
 ## Repository
 
 | Path | What |
@@ -81,11 +82,17 @@ Keys go in the gitignored `local.properties`; see [docs/setup-keys.md](docs/setu
 | `app/` | The Android app (Kotlin, Jetpack Compose, Material 3, Hilt, Coroutines/Flow) |
 | `app/.../core/protocol/` | TFT and CCU protocol codecs (pure Kotlin, unit-tested) |
 | `app/.../core/bike/` | Bluetooth links to the dash and the control unit |
-| `proxy/vietmap/` | Cloudflare Worker in front of the VietMap API |
+| `app/.../core/patcher/` | The in-app patcher that builds and installs Waze NMAX and Google Maps NMAX (patches from [nmax-patches](https://github.com/lamphung-phuc/nmax-patches)) |
 | `site/` | Landing page, deployed to GitHub Pages |
-| `docs/` | Protocol spec, roadmaps, UI spec, key setup, VietMap reference |
-| `apk/` | Protocol notes from Garmin StreetCross and Yamaha Y-Connect |
+| `docs/` | Bike protocol spec, dash map apps, and the protocol notes from Garmin StreetCross and Yamaha Y-Connect |
 
-More: [CHANGELOG](CHANGELOG.md) · [Roadmap](docs/roadmap.md) · [Bike protocol](docs/bike-protocol.md)
+More: [CHANGELOG](CHANGELOG.md) · [Bike protocol](docs/bike-protocol.md) · [Dash map apps](docs/dash-map-apps.md)
 
-Not affiliated with Yamaha. Maps © VietMap.
+## License
+
+GNU GPL v3 ([LICENSE](LICENSE)) with attribution terms in [NOTICE](NOTICE): you may use, change and share this code,
+but works based on it must stay open source under the GPL, keep the NOTICE, and credit
+"NmaxConnect by Lam Phung" in their About or Credits screen. Using this code in a closed-source app, or without credit,
+is not allowed. The map screen is derived from [Vela](https://github.com/PimpinPumpkin/Vela) (GPL-3.0).
+
+Not affiliated with Yamaha. Maps © OpenStreetMap contributors, OpenFreeMap.

@@ -12,13 +12,29 @@ import org.junit.Test
 
 class BikeUiStateTest {
     @Test
+    fun allChangesMergesEveryPartNewestFirstWithEachPartsPrevious() {
+        val garage = Garage(
+            history = mapOf(
+                ServiceItem.ENGINE_OIL to listOf(ServiceRecord(3_000.0), ServiceRecord(5_000.0)),
+                ServiceItem.SPARK_PLUG to listOf(ServiceRecord(4_000.0)),
+            ),
+        )
+        val changes = allChanges(bikeUiState(garage).services)
+
+        assertEquals(listOf(5_000.0, 4_000.0, 3_000.0), changes.map { it.record.odoKm })
+        assertEquals(listOf(ServiceItem.ENGINE_OIL, ServiceItem.SPARK_PLUG, ServiceItem.ENGINE_OIL), changes.map { it.item })
+        // The km before is the same part's previous change, not the row above in the merged list.
+        assertEquals(listOf(3_000.0, null, null), changes.map { it.previousKm })
+    }
+
+    @Test
     fun serviceDueByDistance() {
         val garage = Garage(
             odoKm = 12_500.0,
-            services = mapOf(
-                ServiceItem.ENGINE_OIL to ServiceRecord(10_000.0),
-                ServiceItem.GEAR_OIL to ServiceRecord(10_000.0),
-                ServiceItem.AIR_FILTER to ServiceRecord(0.0),
+            history = mapOf(
+                ServiceItem.ENGINE_OIL to listOf(ServiceRecord(10_000.0)),
+                ServiceItem.GEAR_OIL to listOf(ServiceRecord(10_000.0)),
+                ServiceItem.AIR_FILTER to listOf(ServiceRecord(0.0)),
             ),
             intervalsKm = mapOf(ServiceItem.ENGINE_OIL to 2_000),
         )
@@ -43,7 +59,7 @@ class BikeUiStateTest {
 
     @Test
     fun unknownOdoNeverOverdue() {
-        val plug = bikeUiState(Garage(services = mapOf(ServiceItem.SPARK_PLUG to ServiceRecord(1_000.0))))
+        val plug = bikeUiState(Garage(history = mapOf(ServiceItem.SPARK_PLUG to listOf(ServiceRecord(1_000.0)))))
             .services.first { it.item == ServiceItem.SPARK_PLUG }
         assertNull(plug.kmLeft)
         assertNull(plug.progress)
@@ -53,7 +69,7 @@ class BikeUiStateTest {
     @Test
     fun progressAlongTheInterval() {
         fun progressAt(odo: Double) = bikeUiState(
-            Garage(odoKm = odo, services = mapOf(ServiceItem.ENGINE_OIL to ServiceRecord(10_000.0))),
+            Garage(odoKm = odo, history = mapOf(ServiceItem.ENGINE_OIL to listOf(ServiceRecord(10_000.0)))),
         ).services.first { it.item == ServiceItem.ENGINE_OIL }.progress
 
         assertEquals(0f, progressAt(10_000.0)!!, 1e-6f)
@@ -76,6 +92,6 @@ class BikeUiStateTest {
     fun savesWithTheOldDateFieldStillLoad() {
         val saved = """{"ENGINE_OIL":{"odoKm":3300.0,"epochDay":20744}}"""
         val services = NetworkModule.provideJson().decodeFromString<Map<ServiceItem, ServiceRecord>>(saved)
-        assertEquals(mapOf(ServiceItem.ENGINE_OIL to ServiceRecord(3_300.0)), services)
+        assertEquals(mapOf(ServiceItem.ENGINE_OIL to ServiceRecord(3_300.0, 20_744)), services) // migrated with its date
     }
 }

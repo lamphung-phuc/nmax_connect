@@ -1,5 +1,6 @@
 package com.lampp.nmaxconnect.core.update
 
+import com.lampp.nmaxconnect.BuildConfig
 import com.lampp.nmaxconnect.core.di.IoDispatcher
 import java.io.IOException
 import javax.inject.Inject
@@ -14,8 +15,15 @@ import okhttp3.Request
 /**
  * A published release newer than the installed app. [url] is the APK, or the release page when it has none.
  * [notes] are plain text per language tag ("en", "vi"), from [notesByLanguage].
+ * [sha256] is the APK asset's lowercase hex SHA-256 digest when GitHub includes it, and [size] its byte length.
  */
-data class AppUpdate(val version: String, val notes: Map<String, String>, val url: String) {
+data class AppUpdate(
+    val version: String,
+    val notes: Map<String, String>,
+    val url: String,
+    val sha256: String? = null,
+    val size: Long = 0L,
+) {
     /** The notes in [language], else English, else whatever was published. */
     fun notesIn(language: String): String = notes[language] ?: notes["en"] ?: notes.values.firstOrNull().orEmpty()
 }
@@ -28,10 +36,18 @@ private data class GitHubRelease(
     val assets: List<Asset> = emptyList(),
 ) {
     @Serializable
-    data class Asset(val name: String, @SerialName("browser_download_url") val url: String)
+    data class Asset(
+        val name: String,
+        @SerialName("browser_download_url") val url: String,
+        val size: Long = 0L,
+        val digest: String? = null,
+    )
 }
 
-/** Latest GitHub release of this repo (public API, no key; 60 requests/hour per IP is plenty for a tap). */
+/**
+ * Latest GitHub release of this repo (public API, no key: 60 requests/hour per IP, which a carrier's shared IP can
+ * use up), else the copy on the prebuilt R2 bucket (`nmaxconnect.json`, scripts/publish-prebuilt.sh --app).
+ */
 class UpdateChecker @Inject constructor(
     private val http: OkHttpClient,
     private val json: Json,
@@ -39,26 +55,58 @@ class UpdateChecker @Inject constructor(
 ) {
     /** The newer release, or null when [current] is the latest (or nothing is published yet). Throws [IOException]. */
     suspend fun check(current: String): AppUpdate? = withContext(ioDispatcher) {
-        val request = Request.Builder().url(LATEST_URL).header("Accept", "application/vnd.github+json").build()
-        http.newCall(request).execute().use { response ->
-            if (response.code == 404) return@withContext null // no release yet
-            if (!response.isSuccessful) throw IOException("GitHub HTTP ${response.code}")
-            val body = response.body?.string() ?: throw IOException("GitHub: empty body")
-            val release = try {
-                json.decodeFromString<GitHubRelease>(body)
-            } catch (e: IllegalArgumentException) { // SerializationException extends it
-                throw IOException("GitHub: unexpected response (${e.message})", e)
-            }
-            val version = release.tag.removePrefix("v")
-            if (!isNewer(version, current)) return@withContext null
-            val apk = release.assets.firstOrNull { it.name.endsWith(".apk") }?.url ?: release.page
-            AppUpdate(version, notesByLanguage(release.body.orEmpty()), apk)
+        try {
+            fetch(LATEST_URL, current)
+        } catch (e: IOException) {
+            val base = BuildConfig.PREBUILT_BASE_URL.trimEnd('/').ifEmpty { throw e }
+            fetch("$base/$MIRROR_FILE", current)
+        }
+    }
+
+    private fun fetch(url: String, current: String): AppUpdate? {
+        val request = Request.Builder().url(url).header("Accept", "application/vnd.github+json").build()
+        return http.newCall(request).execute().use { response ->
+            if (response.code == 404) return null // no release yet
+            if (!response.isSuccessful) throw IOException("HTTP ${response.code} from $url")
+            val body = response.body?.string() ?: throw IOException("Empty body from $url")
+            parseRelease(body, current, json)
         }
     }
 
     private companion object {
         const val LATEST_URL = "https://api.github.com/repos/lamphung-phuc/nmax_connect/releases/latest"
+        const val MIRROR_FILE = "nmaxconnect.json" // a GitHub release JSON whose APK asset points at the bucket
     }
+}
+
+private val SHA256_HEX = Regex("[0-9a-f]{64}")
+
+/** Parses a GitHub release asset `digest` (`"sha256:<64 hex>"`) into lowercase hex, or null when absent or invalid. */
+fun parseSha256Digest(digest: String?): String? {
+    val parts = digest?.split(':', limit = 2) ?: return null
+    return parts.takeIf { it.size == 2 && it[0].equals("sha256", ignoreCase = true) }
+        ?.get(1)
+        ?.lowercase()
+        ?.takeIf(SHA256_HEX::matches)
+}
+
+/** Decodes a GitHub release JSON body and returns an [AppUpdate] when newer than [current], else null. */
+internal fun parseRelease(body: String, current: String, json: Json): AppUpdate? {
+    val release = try {
+        json.decodeFromString<GitHubRelease>(body)
+    } catch (e: IllegalArgumentException) { // SerializationException extends it
+        throw IOException("GitHub: unexpected response (${e.message})", e)
+    }
+    val version = release.tag.removePrefix("v")
+    if (!isNewer(version, current)) return null
+    val apk = release.assets.firstOrNull { it.name.endsWith(".apk") }
+    return AppUpdate(
+        version = version,
+        notes = notesByLanguage(release.body.orEmpty()),
+        url = apk?.url ?: release.page,
+        sha256 = parseSha256Digest(apk?.digest),
+        size = apk?.size ?: 0L,
+    )
 }
 
 // Release notes start each language with one of these `## ` headings; apps before 1.6.14 just show both.

@@ -1,0 +1,1096 @@
+package com.lampp.nmaxconnect.feature.map.core.data
+
+import com.lampp.nmaxconnect.feature.map.core.MapConfig
+import com.lampp.nmaxconnect.feature.map.core.data.google.PolylineCodec
+import com.lampp.nmaxconnect.feature.map.core.model.Lane
+import com.lampp.nmaxconnect.feature.map.core.model.LatLng
+import com.lampp.nmaxconnect.feature.map.core.model.Maneuver
+import com.lampp.nmaxconnect.feature.map.core.model.ManeuverType
+import com.lampp.nmaxconnect.feature.map.core.model.RoundaboutGeometry
+import com.lampp.nmaxconnect.feature.map.core.model.Route
+import com.lampp.nmaxconnect.feature.map.core.model.RouteLeg
+import com.lampp.nmaxconnect.feature.map.core.model.TrafficSpan
+import com.lampp.nmaxconnect.feature.map.core.model.TravelMode
+import com.lampp.nmaxconnect.feature.map.core.model.distanceTo
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.OkHttpClient
+import okhttp3.Request
+
+/**
+ * The drawn route line.
+ *
+ * Calibration (2026-06-15) established that Google's `/maps/preview/directions`
+ * response carries NO decodable overview polyline — the web client renders the
+ * line from vector tiles. So Map sources the *geometry* from an open router
+ * (OSRM, whose geometry is a standard E5 polyline [PolylineCodec] decodes
+ * directly) while Google still provides the ETA, live traffic and maneuvers.
+ * Same split the offline build will use, just with Valhalla as the engine.
+ *
+ * NOTE: [OSRM_BASE] is the FOSSGIS community server (fair-use, no key). It hosts
+ * a separate backend per travel mode; Map uses `routed-car`. Point it at a
+ * self-hosted OSRM/Valhalla before any real release.
+ */
+object RouteGeometry {
+    private const val OSRM_BASE = "https://routing.openstreetmap.de"
+
+    /** We ask OSRM for `geometries=polyline6`. The default `polyline` is 1e5-scaled, i.e. a
+     *  1.11 m latitude grid — every vertex of a physically straight road snapped to a meter-ish
+     *  step, which the nav puck then has to smooth back out (issue #251). Verified supported by
+     *  the FOSSGIS community server: same vertex count, same distance, ten times the resolution. */
+    private const val OSRM_PRECISION = 6
+    private const val OSRM_TRIES = 3 // FOSSGIS community server blips on mobile; a miss = nameless Google fallback
+
+    // Max gap (m) between an exit ramp and a following fork/merge for them to count as ONE exit complex
+    // (consolidateExits). Generous enough for a long ramp, short enough that a genuine km-away fork isn't folded.
+    private const val EXIT_COMPLEX_GAP_M = 500.0
+    private val json = Json { ignoreUnknownKeys = true }
+
+    /** The FOSSGIS OSRM backend for each mode. Motorbike has none → null geometry. */
+    private fun backend(mode: TravelMode): String? = when (mode) {
+        TravelMode.DRIVE -> "routed-car"
+        TravelMode.MOTORBIKE -> null
+    }
+
+    /** Path-following polyline for origin→dest in [mode], or null on any failure. */
+    fun fetch(http: OkHttpClient, origin: LatLng, dest: LatLng, mode: TravelMode): List<LatLng>? =
+        fetchAll(http, origin, dest, mode, alternatives = false).firstOrNull()
+
+    /** Up to a few real road-following geometries (best-first) — OSRM's fastest
+     *  plus, when [alternatives] is on, its alternates. Used to give EVERY Google
+     *  route a real line (paired by order) instead of letting the non-fastest ones
+     *  fall back to a scattered-point guess that doubled back on itself. Empty on
+     *  any failure. */
+    fun fetchAll(
+        http: OkHttpClient,
+        origin: LatLng,
+        dest: LatLng,
+        mode: TravelMode,
+        alternatives: Boolean = true,
+    ): List<List<LatLng>> = try {
+        // The "/driving/" service keyword is fixed in OSRM's URL grammar; the real
+        // transport profile is chosen by which backend (routed-car) we hit.
+        val backend = backend(mode) ?: return emptyList()
+        val url = "$OSRM_BASE/$backend/route/v1/driving/" +
+            "${origin.lng},${origin.lat};${dest.lng},${dest.lat}" +
+            "?overview=full&geometries=polyline6" + if (alternatives) "&alternatives=3" else ""
+        val req = Request.Builder()
+            .url(url)
+            .header("User-Agent", MapConfig.MAP_UA)
+            .build()
+        http.newCall(req).execute().use { resp ->
+            if (!resp.isSuccessful) return emptyList()
+            json.parseToJsonElement(resp.body?.string().orEmpty())
+                .jsonObject["routes"]?.jsonArray
+                ?.mapNotNull { it.jsonObject["geometry"]?.jsonPrimitive?.contentOrNull }
+                ?.map { PolylineCodec.decode(it, OSRM_PRECISION) }
+                ?.filter { it.size >= 2 }
+                ?: emptyList()
+        }
+    } catch (e: Exception) {
+        emptyList()
+    }
+
+    /** Copy of [route] drawn along [polyline], maneuvers repositioned along it
+     *  by cumulative step distance. Google's distances/durations are kept. */
+    fun reposition(route: Route, polyline: List<LatLng>): Route {
+        if (polyline.size < 2) return route
+        // Use the polyline's own length (not the summed step distances) as the
+        // denominator so each turn lands at its true cumulative distance — see the
+        // note in DirectionsParser.placeManeuvers.
+        val total = (0 until polyline.size - 1)
+            .sumOf { polyline[it].distanceTo(polyline[it + 1]) }
+            .coerceAtLeast(1.0)
+        // Place each maneuver at the START of its step (cum BEFORE adding the step's distance) —
+        // a maneuver's distanceMeters is the travel AFTER it, the convention placeManeuvers/OSRM
+        // use everywhere else. Adding first put every turn one full step LATE along the line
+        // (10+ km on a highway step). The final ARRIVE pins to the end of the line.
+        var cum = 0.0
+        val placed = route.maneuvers.mapIndexed { i, m ->
+            val frac = if (i == route.maneuvers.lastIndex) 1.0 else (cum / total).coerceIn(0.0, 1.0)
+            cum += m.distanceMeters
+            m.copy(location = pointAlong(polyline, frac))
+        }
+        val legs = route.legs.mapIndexed { i, leg -> if (i == 0) leg.copy(maneuvers = placed) else leg }
+        return route.copy(polyline = polyline, legs = legs)
+    }
+
+    private fun pointAlong(poly: List<LatLng>, frac: Double): LatLng {
+        val seg = DoubleArray(poly.size - 1) { poly[it].distanceTo(poly[it + 1]) }
+        val target = seg.sum() * frac
+        var acc = 0.0
+        for (i in seg.indices) {
+            if (acc + seg[i] >= target) {
+                val f = if (seg[i] == 0.0) 0.0 else (target - acc) / seg[i]
+                val a = poly[i]
+                val b = poly[i + 1]
+                return LatLng(a.lat + (b.lat - a.lat) * f, a.lng + (b.lng - a.lng) * f)
+            }
+            acc += seg[i]
+        }
+        return poly.last()
+    }
+
+    // --- full open-source routing (PRIMARY turn-by-turn) ----------------------
+
+    /** Complete route(s) for [origin]→[dest] in [mode] from the open router (OSRM `steps=true`):
+     *  real road geometry AND every turn, with street names. This is the PRIMARY directions source
+     *  — Google's keyless endpoint hands back ABBREVIATED steps for longer routes (a 6-mi route
+     *  came back with 2 of ~10 turns), whereas OSRM gives them all. Free-flow duration only (no
+     *  traffic — Google is queried separately for the live ETA and overlaid). Empty on any failure
+     *  → caller falls back to the Google scrape. */
+    fun route(
+        http: OkHttpClient,
+        origin: LatLng,
+        dest: LatLng,
+        mode: TravelMode,
+        avoidTolls: Boolean = false,
+        avoidHighways: Boolean = false,
+        avoidFerries: Boolean = false,
+        tries: Int = OSRM_TRIES,
+        departBearingDeg: Double? = null,
+        // Bounded fetches (a mid-drive reroute, issue #557): the per-try call timeout and the
+        // stage's overall budget. The defaults keep a planning fetch exactly as it was.
+        callTimeoutMs: Long? = null,
+        budget: RouteBudget = RouteBudget.NONE,
+        onFailure: ((String) -> Unit)? = null,
+    ): List<Route> =
+        routeOsrm(
+            http, listOf(origin, dest), mode, alternatives = true, tries = tries, departBearingDeg = departBearingDeg,
+            callTimeoutMs = callTimeoutMs, budget = budget, onFailure = onFailure,
+        )
+
+    /** OSRM forced THROUGH [waypoints] (origin, vias…, dest) — used to follow Google's
+     *  traffic-smart path with OSRM's full street-named steps (option 3: traffic-aware routing).
+     *  No alternatives (OSRM doesn't return them for multi-waypoint routes). */
+    fun routeVia(
+        http: OkHttpClient,
+        waypoints: List<LatLng>,
+        mode: TravelMode,
+        avoidTolls: Boolean = false,
+        avoidHighways: Boolean = false,
+        avoidFerries: Boolean = false,
+        departBearingDeg: Double? = null,
+        // True only for the traffic SNAP (vias sampled off Google's line, which must sit on the
+        // road): a via that snapped far away is refused. A user's STOP is routinely set back
+        // from the road (a mall lot, a driveway), so the multi-stop router must not use this.
+        strictVias: Boolean = false,
+        // Indices into [waypoints] that are the user's REAL stops inside a strict snap (2026-09-21):
+        // they are exempt from the snap-distance refusal, because a stop set back in a lot is a
+        // stop, while a sampled point that snapped far is the appendix the check exists to catch.
+        looseVias: Set<Int> = emptySet(),
+        tries: Int = OSRM_TRIES,
+        callTimeoutMs: Long? = null,
+        budget: RouteBudget = RouteBudget.NONE,
+        onFailure: ((String) -> Unit)? = null,
+        // The heading the route should have AT each waypoint (same size as [waypoints], null =
+        // any). A via on a two-way or divided road otherwise snaps to whichever side is nearer,
+        // and the router answers with a U-turn to get back (the spur the shape check refuses).
+        waypointBearings: List<Double?>? = null,
+    ): List<Route> =
+        if (waypoints.size < 2) emptyList()
+        else routeOsrm(
+            http, waypoints, mode, alternatives = false, tries = tries,
+            departBearingDeg = departBearingDeg, strictVias = strictVias, looseVias = looseVias,
+            callTimeoutMs = callTimeoutMs, budget = budget, onFailure = onFailure, waypointBearings = waypointBearings,
+        )
+
+    /** OSRM `bearings=` with one entry per waypoint: "<deg>,<tolerance>" where a heading is given,
+     *  empty where not. The count must equal the waypoint count or OSRM rejects the request. */
+    internal fun waypointBearingsParam(bearings: List<Double?>): String {
+        if (bearings.all { it == null }) return ""
+        return "&bearings=" + bearings.joinToString(";") { b ->
+            if (b == null) "" else "${(((b % 360.0) + 360.0) % 360.0).toInt()},$BEARING_TOLERANCE_DEG"
+        }
+    }
+
+    /** The heading of [line] where it passes nearest [p] (degrees 0-359), or null for a line too
+     *  short to have one. */
+    internal fun headingOnLine(line: List<LatLng>, p: LatLng): Double? {
+        if (line.size < 2) return null
+        val i = line.indices.minByOrNull { line[it].distanceTo(p) } ?: return null
+        val a = line[(i - 1).coerceAtLeast(0)]; val b = line[(i + 1).coerceAtMost(line.size - 1)]
+        if (a.distanceTo(b) < 1.0) return null
+        val dy = b.lat - a.lat
+        val dx = (b.lng - a.lng) * kotlin.math.cos(Math.toRadians((a.lat + b.lat) / 2))
+        return (Math.toDegrees(kotlin.math.atan2(dx, dy)) + 360.0) % 360.0
+    }
+
+    /**
+     * OSRM `bearings=`, constraining only the FIRST waypoint to the direction the car is actually
+     * pointing (real-drive report, 2026-08-17: after a wrong turn the reroute kept answering "go
+     * back the way you came").
+     *
+     * Unconstrained, a reroute computed a few tens of meters down the wrong road is perfectly
+     * entitled to reply with a U-turn - from there, rejoining the old route often IS the fastest
+     * path - so the driver is told to turn around, carries on instead, and gets told to turn around
+     * again. Pinning the departure heading makes the router answer the question the driver is
+     * actually asking: given that I am going THIS way, what now. Google does the same.
+     *
+     * [TOLERANCE_DEG] either side: wide enough to absorb GPS heading noise and a car mid-turn, narrow
+     * enough that a 180 degree answer is excluded. Every later waypoint is left unconstrained (an
+     * empty entry) - only the departure is a fact about the car; the stops are just places.
+     * Null bearing (stationary, no fix heading) sends nothing at all.
+     */
+    internal fun departBearingParam(bearingDeg: Double?, waypoints: Int): String {
+        if (bearingDeg == null || waypoints < 2) return ""
+        val b = ((bearingDeg % 360.0) + 360.0) % 360.0
+        return "&bearings=${b.toInt()},$BEARING_TOLERANCE_DEG" + ";".repeat(waypoints - 1)
+    }
+
+    private const val BEARING_TOLERANCE_DEG = 65
+
+    /** How far (m) an interior via may snap from where it was asked before the via route is
+     *  refused as unreliable (see routeOsrm). Google's polyline points sit on the carriageway;
+     *  a snap beyond this landed on some other road. */
+    private const val VIA_SNAP_MAX_M = 40.0
+
+    private fun routeOsrm(
+        http: OkHttpClient,
+        points: List<LatLng>,
+        mode: TravelMode,
+        alternatives: Boolean,
+        tries: Int = OSRM_TRIES,
+        departBearingDeg: Double? = null,
+        strictVias: Boolean = false,
+        looseVias: Set<Int> = emptySet(),
+        callTimeoutMs: Long? = null,
+        budget: RouteBudget = RouteBudget.NONE,
+        onFailure: ((String) -> Unit)? = null,
+        waypointBearings: List<Double?>? = null,
+    ): List<Route> {
+        val backend = backend(mode) ?: return emptyList()
+        val coords = points.joinToString(";") { "${it.lng},${it.lat}" }
+        val url = "$OSRM_BASE/$backend/route/v1/driving/$coords" +
+            "?overview=full&geometries=polyline6&steps=true" +
+            (if (alternatives) "&alternatives=3" else "") +
+            (
+                waypointBearings?.takeIf { it.size == points.size }
+                    ?.let { wb -> waypointBearingsParam(listOf(departBearingDeg ?: wb[0]) + wb.drop(1)) }
+                    ?: departBearingParam(departBearingDeg, points.size)
+                )
+        val req = Request.Builder().url(url).header("User-Agent", MapConfig.MAP_UA).build()
+        // The FOSSGIS community OSRM transiently 5xx/429/resets on mobile, and each miss otherwise drops
+        // nav to Google's ABBREVIATED (nameless) steps — the "why aren't these street names?" bug. So retry
+        // a couple times with a short backoff. A SUCCESSFUL response (even an empty route list = genuine
+        // "no route") returns immediately; only transport/5xx failures retry.
+        var lastFailure = "no attempt"
+        repeat(tries) { attempt ->
+            // A bounded fetch (issue #557) never starts an attempt it cannot finish, and each
+            // attempt gets only what is left: a hung FOSSGIS used to hold a reroute for the shared
+            // client's 12 s per try, three times over, before any fallback was asked.
+            val left = budget.remainingMs()
+            if (!RouteBudget.canTry(left)) {
+                onFailure?.invoke("$lastFailure; budget spent after ${budget.elapsedMs()} ms")
+                return emptyList()
+            }
+            val client = RouteBudget.tryTimeoutMs(callTimeoutMs, left)?.let { RouteBudget.bounded(http, it) } ?: http
+            try {
+                client.newCall(req).execute().use { resp ->
+                    if (resp.isSuccessful) {
+                        val body = json.parseToJsonElement(resp.body?.string().orEmpty()).jsonObject
+                        // A via that OSRM had to snap far from where it was asked for is the
+                        // "appendix": the route runs out to a side road and back, and the puck then
+                        // drives that spur while the car goes straight (real drive, 2026-09-06). The
+                        // vias are points sampled off Google's own line, so a big snap distance means
+                        // the sample landed near a frontage road or ramp, not on the course. Refuse
+                        // the whole via route; the caller falls back to the plain route.
+                        if (strictVias && points.size > 2) {
+                            val wps = body["waypoints"]?.jsonArray
+                            val badVia = wps != null && wps.size == points.size && (1 until wps.size - 1).any { i ->
+                                i !in looseVias && (wps[i].jsonObject["distance"]?.jsonPrimitive?.doubleOrNull ?: 0.0) > VIA_SNAP_MAX_M
+                            }
+                            if (badVia) return emptyList()
+                        }
+                        val routes = body["routes"]?.jsonArray
+                        if (routes != null) return routes.mapNotNull { parseOsrmRoute(it.jsonObject) }
+                        lastFailure = "reply without routes"
+                    }
+                    // A 4xx is deterministic (e.g. FOSSGIS answers InvalidValue for exclude=
+                    // classes its profile wasn't built with - probed 2026-07-11): retrying can't
+                    // help, bail to the fallback chain immediately.
+                    if (resp.code in 400..499) {
+                        onFailure?.invoke("HTTP ${resp.code}")
+                        return emptyList()
+                    }
+                    // unsuccessful (5xx / 429 rate-limit) — fall through to retry
+                    if (!resp.isSuccessful) lastFailure = "HTTP ${resp.code}"
+                }
+            } catch (e: Exception) {
+                // network blip / timeout — fall through to retry
+                lastFailure = if (e is java.io.InterruptedIOException) "timeout" else e.javaClass.simpleName
+            }
+            if (attempt < tries - 1) {
+                val backoff = com.lampp.nmaxconnect.feature.map.core.util.Jitter.around(200L * (attempt + 1), 0.5)
+                val after = budget.remainingMs()
+                if (after != null && after - backoff < RouteBudget.MIN_TRY_MS) {
+                    onFailure?.invoke("$lastFailure x${attempt + 1}; budget spent after ${budget.elapsedMs()} ms")
+                    return emptyList()
+                }
+                runCatching { Thread.sleep(backoff) }
+            }
+        }
+        onFailure?.invoke("$lastFailure x$tries after ${budget.elapsedMs()} ms")
+        return emptyList()
+    }
+
+    internal fun parseOsrmRoute(r: JsonObject): Route? {
+        val poly = r["geometry"]?.jsonPrimitive?.contentOrNull?.let { PolylineCodec.decode(it, OSRM_PRECISION) }
+            ?.takeIf { it.size >= 2 } ?: return null
+        val dist = r["distance"]?.jsonPrimitive?.doubleOrNull ?: return null
+        val dur = r["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0
+        val raw = (r["legs"]?.jsonArray ?: return null).flatMap { leg ->
+            val steps: List<JsonObject> =
+                leg.jsonObject["steps"]?.jsonArray?.map { it.jsonObject } ?: emptyList()
+            // Roundabout geometry needs BOTH steps of the pair (OSRM splits a roundabout into an
+            // enter step and an exit step), so it is filled in a pass over the raw step objects
+            // rather than inside osrmStep, which only ever sees one.
+            val geoms = roundaboutGeometries(steps)
+            steps.mapIndexedNotNull { i, s -> osrmStep(s, geoms[i])?.let { m -> geoms[i]?.let { m.copy(roundabout = it) } ?: m } }
+        }
+        // A multi-waypoint (via) route splits into legs, inserting a spurious "arrive"+"depart" at
+        // each via. Drop those so it reads as one continuous trip — keep only the first DEPART and
+        // the final ARRIVE — but FOLD each dropped step's distance into the last kept maneuver:
+        // step distances must keep TILING the polyline. NavEngine locates each maneuver by a
+        // prefix-sum of step lengths (its wrong-pass protection), and a via-boundary DEPART
+        // carries the real via→next-turn travel — on a traffic-snapped route (~12 vias) silently
+        // dropping those shifted every later estimate kilometers short.
+        val last = raw.lastIndex
+        val maneuvers = mutableListOf<Maneuver>()
+        raw.forEachIndexed { i, m ->
+            val spuriousVia = (m.type == ManeuverType.DEPART && i != 0) ||
+                (m.type == ManeuverType.ARRIVE && i != last)
+            if (!spuriousVia) {
+                maneuvers += m
+            } else if (maneuvers.isNotEmpty() && (m.distanceMeters > 0.0 || m.durationSeconds > 0.0)) {
+                // Its time too: the remaining-time figure is the sum of the steps ahead, and a
+                // via's DEPART carries the minutes from the stop to the next turn (a trip through
+                // one stop ran a fifth short, 2026-10-10).
+                val prev = maneuvers.removeAt(maneuvers.lastIndex)
+                maneuvers += prev.copy(distanceMeters = prev.distanceMeters + m.distanceMeters, durationSeconds = prev.durationSeconds + m.durationSeconds)
+            }
+        }
+        val consolidated = rampTurns(foldSameRoadMerges(foldRenames(consolidateExits(maneuvers))))
+        maneuvers.clear(); maneuvers.addAll(consolidated)
+        if (maneuvers.size < 2) return null
+        return Route(
+            source = com.lampp.nmaxconnect.feature.map.core.model.RouteSource.OSRM,
+            polyline = poly,
+            legs = listOf(RouteLeg(dist, dur, null, maneuvers)),
+            distanceMeters = dist,
+            durationSeconds = dur,
+            durationInTrafficSeconds = null, // filled by the Google traffic overlay
+            summary = maneuvers.filter { it.road != null }.maxByOrNull { it.distanceMeters }?.road,
+        )
+    }
+
+    /** A turn onto a NAMELESS road that a merge onto a named one follows within [RAMP_TURN_MAX_M]
+     *  is the turn onto that road's on-ramp: the ramp carries no name or sign in the data, so the
+     *  step read as a bare "Turn left" with the freeway only named a step later. It takes the
+     *  language's own ramp phrase toward the merge's road ("Take the ramp on the left toward
+     *  I 80"); the arrow, the lanes and the nameless spoken form are left alone. */
+    internal fun rampTurns(list: List<Maneuver>): List<Maneuver> = list.mapIndexed { i, m ->
+        val next = list.getOrNull(i + 1)
+        val side = when (m.type) {
+            ManeuverType.TURN_LEFT, ManeuverType.SLIGHT_LEFT, ManeuverType.SHARP_LEFT -> "left"
+            ManeuverType.TURN_RIGHT, ManeuverType.SLIGHT_RIGHT, ManeuverType.SHARP_RIGHT -> "right"
+            else -> null
+        }
+        val toward = next?.takeIf {
+            it.type == ManeuverType.MERGE
+        }?.let { it.ref?.takeIf(String::isNotBlank) ?: it.road?.takeIf(String::isNotBlank) }
+        if (side == null || toward == null || !m.road.isNullOrBlank() || !m.ref.isNullOrBlank() || m.distanceMeters > RAMP_TURN_MAX_M) m
+        else m.copy(instruction = osrmPhrase("on ramp", side, null, toward, null, null))
+    }
+
+    private const val RAMP_TURN_MAX_M = 600.0
+
+    /** Fold an EXIT / interchange complex into ONE maneuver. OSRM splits a single user action (leave the
+     *  highway here) into a ramp step plus trailing fork/merge "lane-selection" steps, each of which fires
+     *  its OWN spoken prompt seconds apart ("Take exit 15" … "Keep right" … "Merge onto I-90") — the reported
+     *  "it told me related instructions over and over." Google says it once. Fold a ramp's IMMEDIATELY-
+     *  following, SHORT-gapped FORK/MERGE run into the ramp: keep the ramp instruction ("Take exit 15
+     *  toward …"), SUM the distances so the step lengths still tile the polyline (NavEngine locates each
+     *  maneuver by a prefix-sum of step distances), and drop the redundant follow-ups. It stops at the first
+     *  real turn / next ramp / continue / arrive, and at a > [EXIT_COMPLEX_GAP_M] gap, so a genuine later
+     *  decision (a fork to a different highway a km on) is never swallowed. */
+    internal fun consolidateExits(list: List<Maneuver>): List<Maneuver> {
+        val out = mutableListOf<Maneuver>()
+        var i = 0
+        while (i < list.size) {
+            val m = list[i]
+            if (m.type == ManeuverType.RAMP_LEFT || m.type == ManeuverType.RAMP_RIGHT) {
+                var j = i + 1
+                var folded = m.distanceMeters
+                var foldedS = m.durationSeconds // the time too, or the remaining time runs short
+                while (j < list.size &&
+                    (
+                        list[j].type == ManeuverType.FORK_LEFT || list[j].type == ManeuverType.FORK_RIGHT ||
+                            list[j].type == ManeuverType.MERGE
+                        ) &&
+                    list[j - 1].distanceMeters < EXIT_COMPLEX_GAP_M
+                ) {
+                    folded += list[j].distanceMeters
+                    foldedS += list[j].durationSeconds
+                    j++
+                }
+                if (j > i + 1) {
+                    // The shared ramp's sign often lists BOTH directions of the target highway
+                    // ("99 North, 99 South" - one onramp splitting later); the folded FORK is the
+                    // branch actually taken, so its instruction disambiguates. Keep the ramp's
+                    // phrasing/arrow but drop the not-taken direction from its destination list,
+                    // and adopt the fork's lane diagram when the ramp has none (that split is
+                    // where the lane choice matters). Voice + shield chips both read from the
+                    // instruction, so both stop announcing the wrong direction (user 2026-07-16).
+                    val branch = list.subList(i + 1, j).lastOrNull { it.instruction.isNotBlank() }
+                    out += m.copy(
+                        distanceMeters = folded,
+                        durationSeconds = foldedS,
+                        instruction = disambiguateDest(m.instruction, branch?.instruction),
+                        // The nameless twin gets the same surgery, or with spoken street names
+                        // off the voice would go back to announcing BOTH directions of the split
+                        // - the exact bug disambiguateDest exists to fix (issue #596).
+                        instructionNoRoad = m.instructionNoRoad?.let { disambiguateDest(it, branch?.instruction) },
+                        lanes = m.lanes.ifEmpty { branch?.lanes.orEmpty() },
+                        laneHint = m.laneHint ?: branch?.laneHint,
+                        // The road ENTERED by the fold is the branch's (the ramp itself is
+                        // nameless/ref-less) - without this, passing a folded on-ramp left the
+                        // "current road" with no ref and the bottom bar's persistent highway
+                        // shield never appeared on the freeway it exists for (device 2026-07-17).
+                        road = m.road ?: branch?.road,
+                        ref = m.ref ?: branch?.ref,
+                    )
+                    i = j
+                    continue
+                }
+            }
+            out += m
+            i++
+        }
+        return out
+    }
+
+    // Cardinal tokens as signed on US-style destinations ("99 North", "I-80 E").
+    private val DIR_TOKEN = Regex("""\b(North|South|East|West|N|S|E|W)\b""", RegexOption.IGNORE_CASE)
+
+    /** Drop the not-taken direction from a ramp instruction's destination list, using the folded
+     *  branch's instruction as the tiebreak. Conservative: only acts when the ramp text splits into
+     *  multiple parts AND at least one part matches the branch's direction - anything ambiguous
+     *  leaves the instruction untouched. */
+    internal fun disambiguateDest(ramp: String, branch: String?): String {
+        if (branch.isNullOrBlank()) return ramp
+        val branchDirs = DIR_TOKEN.findAll(branch).map { it.value.take(1).uppercase() }.toSet()
+        if (branchDirs.isEmpty()) return ramp
+        val parts = ramp.split(Regex("""\s*[,;/]\s*"""))
+        if (parts.size < 2) return ramp
+        val kept = parts.filter { part ->
+            val dirs = DIR_TOKEN.findAll(part).map { it.value.take(1).uppercase() }.toSet()
+            dirs.isEmpty() || dirs.intersect(branchDirs).isNotEmpty()
+        }
+        return if (kept.size in 1 until parts.size) kept.joinToString(", ") else ramp
+    }
+
+    /** A road name or ref folded for comparison: "I 5", "I-5" and "i5" are one road. */
+    private fun roadKey(s: String?): String? =
+        s?.lowercase()?.filter { it.isLetterOrDigit() }?.takeIf { it.isNotEmpty() }
+
+    /** "toward I 80 West: Davis" -> the destination text after the last "toward", lowercased. */
+    private val TOWARD = Regex("""\btoward\s+(.+)$""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Fold a MERGE onto the road the driver is already on into the PRECEDING maneuver (silent, its
+     * length added so the steps still tile the line). "Already on" = the road or ref the earlier
+     * steps entered (renames included) is the merge's, or the step before pointed TOWARD it and has
+     * run more than [EXIT_COMPLEX_GAP_M] since: you have been on that road a while. A router reads
+     * a lane joining the freeway (an express-lane exit) as a merge onto the freeway; 12 km after
+     * the real merge, the banner said "Merge onto" the freeway it had been on the whole time (real
+     * drive 2026-10-02). The merge at the end of a ramp, just after its fork, is kept.
+     */
+    internal fun foldSameRoadMerges(list: List<Maneuver>): List<Maneuver> {
+        val out = mutableListOf<Maneuver>()
+        var onRoads = emptySet<String>()
+        for (m in list) {
+            val targets = setOfNotNull(roadKey(m.ref), roadKey(m.road))
+            val prev = out.lastOrNull()
+            val sameRoad = m.type == ManeuverType.MERGE && prev != null && targets.isNotEmpty() && (
+                targets.any { it in onRoads } ||
+                    (
+                        prev.distanceMeters > EXIT_COMPLEX_GAP_M && TOWARD.find(prev.instruction)?.groupValues?.get(1)
+                            ?.let { dest -> val d = roadKey(dest).orEmpty(); targets.any { d.startsWith(it) } } == true
+                        )
+                )
+            if (sameRoad) {
+                out[out.lastIndex] = prev.copy(
+                    distanceMeters = prev.distanceMeters + m.distanceMeters,
+                    durationSeconds = prev.durationSeconds + m.durationSeconds,
+                    road = prev.road ?: m.road,
+                    ref = prev.ref ?: m.ref,
+                    renames = prev.renames + m.renames.map { it.copy(atMeters = it.atMeters + prev.distanceMeters) },
+                )
+                onRoads = onRoads + targets
+                continue
+            }
+            out += m
+            val entered = setOfNotNull(roadKey(m.ref), roadKey(m.road)) +
+                m.renames.flatMap { listOfNotNull(roadKey(it.ref), roadKey(it.road)) }
+            onRoads = entered
+        }
+        return out
+    }
+
+    /** Fold a pure-rename CONTINUE into the PRECEDING maneuver so it never becomes its own banner card / step.
+     *  OSRM emits a `continue`/`new name` step wherever the road merely renames under you ("Olive Dr
+     *  becomes Richards Blvd") — NavEngine already SILENCES its voice, but it still surfaced as a "Continue
+     *  onto X" card, which reads as noise when there's no decision to make (Google shows nothing there, just
+     *  the next real turn — user 2026-07-06). Drop it and add its distance/time to the previous step so the
+     *  step lengths still tile the polyline (NavEngine locates each maneuver by a prefix-sum of step
+     *  distances). A CONTINUE that is a GENUINE fork (lanes show an off-lane that also goes straight, "use the
+     *  left 2 lanes to stay on I-80") is KEPT — it's a real decision and IS spoken. Never folds the first
+     *  maneuver, and STRAIGHT (a junction straight-through, a real intersection) is intentionally left alone. */
+    internal fun foldRenames(list: List<Maneuver>): List<Maneuver> {
+        val out = mutableListOf<Maneuver>()
+        for (m in list) {
+            val redundant = m.type == ManeuverType.CONTINUE &&
+                !com.lampp.nmaxconnect.feature.map.core.model.continueHasGenuineFork(m.lanes)
+            if (redundant && out.isNotEmpty()) {
+                val prev = out.removeAt(out.lastIndex)
+                // The rename is silent on the banner and the voice, but the road you are ON did
+                // change its name at this point of the leg: keep that so the current-road pill
+                // and shield follow it (real drive 2026-09-13: the pill stuck on the old name for
+                // a mile because the leg only ever knew the road the turn entered).
+                val renamed = if (m.road.isNullOrBlank() && m.ref.isNullOrBlank()) prev.renames
+                else prev.renames + com.lampp.nmaxconnect.feature.map.core.model.RoadRename(prev.distanceMeters, m.road, m.ref)
+                out += prev.copy(
+                    distanceMeters = prev.distanceMeters + m.distanceMeters,
+                    durationSeconds = prev.durationSeconds + m.durationSeconds,
+                    renames = renamed,
+                )
+            } else {
+                out += m
+            }
+        }
+        return out
+    }
+
+    /** The bearings a roundabout pass needs off one OSRM step. Kept separate from the JSON so the
+     *  pairing logic below is a pure function the unit tests can drive with real captured numbers. */
+    internal data class RbStep(val type: String, val bearingBefore: Double?, val bearingAfter: Double?)
+
+    private val RB_ENTER = setOf("roundabout", "rotary")
+    private val RB_EXIT = setOf("exit roundabout", "exit rotary")
+
+    /** Below this the entry turn is too small for its SIGN to mean anything (a roundabout you enter
+     *  dead straight), so the driving side is genuinely unknown and we say so rather than guess -
+     *  the glyph then draws its neutral form instead of claiming a direction of travel. */
+    private const val RB_ENTRY_TURN_MIN_DEG = 5.0
+
+    /** Signed angle in (-180, 180]: how far you turn going from bearing [from] to bearing [to],
+     *  positive to the right. */
+    internal fun bearingDelta(from: Double, to: Double): Double {
+        var d = (to - from) % 360.0
+        if (d > 180.0) d -= 360.0
+        if (d <= -180.0) d += 360.0
+        return d
+    }
+
+    /**
+     * Fill in [RoundaboutGeometry] for the roundabout steps of one leg, indexed alongside [steps].
+     *
+     * OSRM splits a roundabout into an ENTER step and an EXIT step, and neither one alone describes
+     * the maneuver: the enter step knows the road you came in on, the exit step knows the road you
+     * leave on. Pair them and both facts fall out - the exit's direction relative to your approach,
+     * and (from the sign of the entry turn, which always points into the circulating lane) which way
+     * traffic goes round. BOTH steps get the same geometry, since both can be shown as a card.
+     */
+    internal fun roundaboutGeoms(steps: List<RbStep>): List<RoundaboutGeometry?> {
+        val out = arrayOfNulls<RoundaboutGeometry>(steps.size)
+        for (i in steps.indices) {
+            if (steps[i].type !in RB_ENTER) continue
+            val entryBefore = steps[i].bearingBefore ?: continue
+            val entryAfter = steps[i].bearingAfter ?: continue
+            // The matching exit step: the next one, but stop at another enter - two roundabouts in a
+            // row (common on a distributor road) must not borrow each other's exit.
+            var j = i + 1
+            while (j < steps.size && steps[j].type !in RB_EXIT && steps[j].type !in RB_ENTER) j++
+            if (j >= steps.size || steps[j].type !in RB_EXIT) continue
+            val exitAfter = steps[j].bearingAfter ?: continue
+            val entryTurn = bearingDelta(entryBefore, entryAfter)
+            if (kotlin.math.abs(entryTurn) < RB_ENTRY_TURN_MIN_DEG) continue
+            val g = RoundaboutGeometry(
+                exitAngleDeg = bearingDelta(entryBefore, exitAfter),
+                clockwise = entryTurn < 0,
+            )
+            out[i] = g
+            out[j] = g
+        }
+        return out.toList()
+    }
+
+    private fun roundaboutGeometries(steps: List<JsonObject>): List<RoundaboutGeometry?> =
+        roundaboutGeoms(
+            steps.map { s ->
+                val m = s["maneuver"]?.jsonObject
+                RbStep(
+                    type = m?.get("type")?.jsonPrimitive?.contentOrNull.orEmpty(),
+                    bearingBefore = m?.get("bearing_before")?.jsonPrimitive?.doubleOrNull,
+                    bearingAfter = m?.get("bearing_after")?.jsonPrimitive?.doubleOrNull,
+                )
+            },
+        )
+
+    /** The direction a roundabout pass actually takes, from the measured exit angle, not OSRM's
+     *  modifier: at a roundabout entered heading 26 deg and left heading 246 deg (a 140 deg LEFT),
+     *  OSRM said "straight", and the card read "go straight through" over a line turning left
+     *  (real drive, 2026-10-03). With no measured geometry a "straight" is not trusted: the plain
+     *  "take the Nth exit" is never wrong. Other step types keep OSRM's modifier. */
+    internal fun roundaboutMod(type: String, osrmMod: String?, geom: com.lampp.nmaxconnect.feature.map.core.model.RoundaboutGeometry?): String? {
+        if (type !in RB_ENTER && type !in RB_EXIT) return osrmMod
+        val a = geom?.exitAngleDeg ?: return osrmMod?.takeIf { it != "straight" }
+        return when {
+            kotlin.math.abs(a) <= RB_STRAIGHT_DEG -> "straight"
+            a > 0 -> if (a <= 60.0) "slight right" else if (a <= 150.0) "right" else "sharp right"
+            else -> if (a >= -60.0) "slight left" else if (a >= -150.0) "left" else "sharp left"
+        }
+    }
+    private const val RB_STRAIGHT_DEG = 30.0
+
+    private fun osrmStep(s: JsonObject, rb: com.lampp.nmaxconnect.feature.map.core.model.RoundaboutGeometry? = null): Maneuver? {
+        val man = s["maneuver"]?.jsonObject ?: return null
+        val type = man["type"]?.jsonPrimitive?.contentOrNull ?: return null
+        val mod = roundaboutMod(type, man["modifier"]?.jsonPrimitive?.contentOrNull, rb)
+        val loc = man["location"]?.jsonArray ?: return null
+        val lat = loc.getOrNull(1)?.jsonPrimitive?.doubleOrNull ?: return null
+        val lng = loc.getOrNull(0)?.jsonPrimitive?.doubleOrNull ?: return null
+        val name = s["name"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        // Highways identify by REF ("I 80"), not name — OSRM puts the name empty and the ref in `ref`.
+        // Dropping it (the old bug) left highway steps nameless → generic "take the exit" AND no shield
+        // (the banner parses shields out of the instruction text). `destinations` is where a ramp goes
+        // ("I-80 East: Sacramento"). road = name ?: ref so surface streets read by name, highways by shield.
+        val ref = s["ref"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val dest = s["destinations"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val exits = s["exits"]?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+        val road = com.lampp.nmaxconnect.feature.map.core.nav.instructionRoad(name, ref)
+        // Per-lane turn guidance for the Google-style diagram: the maneuver's own intersection
+        // (intersections[0]) carries the approach lanes — each lane's allowed arrows + whether it
+        // serves this turn (`valid`). Absent on most steps (only turns/exits with mapped lanes).
+        val lanes = s["intersections"]?.jsonArray?.firstOrNull()?.jsonObject
+            ?.get("lanes")?.jsonArray?.mapNotNull { el ->
+                val o = el.jsonObject
+                val inds = o["indications"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull }
+                    ?: return@mapNotNull null
+                Lane(inds, o["valid"]?.jsonPrimitive?.booleanOrNull ?: false)
+            }.orEmpty()
+        val effType = rampReclass(type, mod, dest)
+        return Maneuver(
+            type = osrmType(effType, mod),
+            instruction = osrmPhrase(effType, mod, road, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
+            // The same template with the road left out, for the spoken-street-names switch.
+            instructionNoRoad = osrmPhrase(effType, mod, null, dest, exits, man["exit"]?.jsonPrimitive?.intOrNull),
+            roundaboutExit = man["exit"]?.jsonPrimitive?.intOrNull?.takeIf { it > 0 },
+            side = if (type == "arrive" && mod != null) {
+                when {
+                    mod.contains("left") -> "left"
+                    mod.contains("right") -> "right"
+                    else -> null
+                }
+            } else null,
+            location = LatLng(lat, lng),
+            distanceMeters = s["distance"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+            durationSeconds = s["duration"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+            road = road,
+            ref = ref?.substringBefore(";")?.trim(), // first ref → the shield (a road can have name AND ref)
+            lanes = lanes,
+        )
+    }
+
+    /** A SIGNLESS, DEAD-STRAIGHT "on ramp" is a divided-road transition, not a ramp (real-drive
+     *  report 2026-07-21: "take the ramp" spoken while going straight on the same physical road
+     *  through a rename, median and all). Where a dual carriageway continues straight and only
+     *  changes name, the transition way is often tagged *_link in OSM and OSRM dutifully emits
+     *  "on ramp" - but with NO destinations (there is no sign) and a straight modifier. A real
+     *  freeway entrance virtually always carries sign destinations, and one you must steer onto
+     *  carries a left/right/slight modifier. Reclassify the signless straight case as "new name"
+     *  so it rides the rename path: CONTINUE on the banner, silent by voice, foldable by
+     *  foldRenames - what Google does there. Deliberately NARROW (straight/null only): a signless
+     *  SLIGHT ramp could still be a real unsigned entrance, and a wrongly silenced real ramp is
+     *  worse than a wrongly spoken phantom one. */
+    internal fun rampReclass(type: String, mod: String?, dest: String?): String =
+        if ((type == "on ramp" || type == "ramp") && dest == null && (mod == null || mod == "straight")) "new name"
+        else type
+
+    /** OSRM `maneuver.type` + `modifier` → Map [ManeuverType] (for the arrow + haptic). */
+    internal fun osrmType(type: String, mod: String?): ManeuverType {
+        fun byMod() = when (mod) {
+            "left" -> ManeuverType.TURN_LEFT
+            "right" -> ManeuverType.TURN_RIGHT
+            "slight left" -> ManeuverType.SLIGHT_LEFT
+            "slight right" -> ManeuverType.SLIGHT_RIGHT
+            "sharp left" -> ManeuverType.SHARP_LEFT
+            "sharp right" -> ManeuverType.SHARP_RIGHT
+            "uturn" -> ManeuverType.UTURN
+            else -> ManeuverType.STRAIGHT
+        }
+        return when (type) {
+            "depart" -> ManeuverType.DEPART
+            "arrive" -> ManeuverType.ARRIVE
+            "merge" -> ManeuverType.MERGE
+            // "continue"/"new name" going STRAIGHT = the same physical road (possibly renamed —
+            // surface-street name changes and highway ref changes alike), no driver action →
+            // CONTINUE, which NavEngine keeps on the banner but does NOT speak (Google is silent
+            // there too). Any real bend keeps byMod(): OSRM's "continue left" is a 90° bend that
+            // keeps the name — that's a TURN_LEFT and must still be spoken. NB "turn"+"straight"
+            // below stays STRAIGHT (spoken): OSRM emits type "turn" only where an instruction is
+            // warranted (going straight is an active choice at that junction).
+            // A "new name" step is JUST a road rename on the same physical road — OSRM often stamps a
+            // few-degrees "slight left"/"slight right" bearing artifact on a dead-straight rename node, so
+            // treat those as straight too → CONTINUE (silent, like Google). "Olive Dr becomes Richards
+            // Way" going straight must NOT be announced. Keep "continue" NARROW: a "continue"+slight is more
+            // plausibly a real gentle bend that keeps its name and should stay spoken.
+            "new name" -> if (mod == null || mod == "straight" || mod == "slight left" || mod == "slight right")
+                ManeuverType.CONTINUE else byMod()
+            "continue" -> if (mod == null || mod == "straight") ManeuverType.CONTINUE else byMod()
+            "on ramp", "off ramp", "ramp" -> if (mod?.contains("left") == true) ManeuverType.RAMP_LEFT else ManeuverType.RAMP_RIGHT
+            "fork" -> if (mod?.contains("left") == true) ManeuverType.FORK_LEFT else ManeuverType.FORK_RIGHT
+            "roundabout", "rotary", "roundabout turn" -> ManeuverType.ROUNDABOUT
+            // OSRM's TWO-STEP roundabout: an enter step ("roundabout") + an EXIT step ("exit roundabout"/
+            // "exit rotary") — and it's the exit step that carries maneuver.exit (the exit NUMBER) and the
+            // exit road name. Without this the exit step fell through to byMod() → a bland "Continue onto X"
+            // and the "take the Nth exit" was silently dropped (the reported "didn't say which exit").
+            "exit roundabout", "exit rotary" -> ManeuverType.EXIT_ROUNDABOUT
+            "end of road", "turn" -> byMod()
+            else -> byMod()
+        }
+    }
+
+    /** A human instruction (OSRM ships no text; `osrm-text-instructions` is a JS lib we inline the
+     *  gist of) — "Turn right onto Mace Blvd", "Continue onto I 80", "Take exit 15 toward Sacramento".
+     *  [road] is the name-or-ref of the road being entered; [dest] is a ramp's sign destination
+     *  ("I-80 East: Sacramento"); [exitNo] is a ramp's exit number; [rbExit] is a roundabout exit count. */
+    // The instruction TEXT is localized: it delegates to the active NavStrings (English by default,
+    // byte-identical to the original template set). This is the seam that lets nav be spoken/shown in
+    // the app's language — the road/dest name passed in stays in its native local form. See core/i18n.
+    internal fun osrmPhrase(type: String, mod: String?, road: String?, dest: String?, exitNo: String?, rbExit: Int?): String {
+        val strings = com.lampp.nmaxconnect.feature.map.core.i18n.NavStringsRegistry.current()
+        // OSRM's arrive modifier says WHICH SIDE the destination is on — the banner + the
+        // pre-arrival prompt become Google's "Your destination is on the right" instead of the
+        // generic line (user 2026-07-11). A sideless arrive keeps the generic phrase.
+        if (type == "arrive" && mod != null) {
+            if (mod.contains("left")) return strings.destinationSide(left = true)
+            if (mod.contains("right")) return strings.destinationSide(left = false)
+        }
+        // A U-turn is a U-turn whatever step type OSRM wraps it in: a "continue" or "turn" carrying
+        // the uturn modifier read "Bear uturn onto ..." / "Turn uturn onto ..." (2026-09-25, seen on
+        // a route that began facing away from the destination). Every language has a real phrase.
+        if (mod?.trim() == "uturn" && type in setOf("continue", "new name", "turn", "end of road")) {
+            return strings.phrase("uturn", null, road, dest, exitNo, rbExit)
+        }
+        // Straight on at a junction is not a turn: "Turn straight onto Mace Boulevard" (seen in a
+        // step list, 2026-10-02). Every language has a continue phrase.
+        if (mod?.trim() == "straight" && type in setOf("turn", "end of road")) {
+            return strings.phrase("continue", "straight", road, dest, exitNo, rbExit)
+        }
+        return strings.phrase(type, mod, road, dest, exitNo, rbExit)
+    }
+
+    /**
+     * Carry Google's congestion spans onto a route with DIFFERENT geometry (issue #403): every
+     * stretch where the two routes share the road gets the color, the rest stays uncolored.
+     * Before this, a route that diverged from Google's anywhere was painted entirely blue, and a
+     * trip with stops never got colors at all, because the spans could only be mapped by
+     * fraction along a same-course line.
+     *
+     * Each span's sub-polyline on [from] is sampled every ~[stepM]; each sample is projected onto
+     * [to] through a cell grid (long routes have tens of thousands of vertices), and samples that
+     * land within [tolM] of [to] mark that along-distance. Runs of marked distances with the same
+     * level become spans; a gap over [gapM] or a short run under [minM] is dropped.
+     */
+    fun transferSpans(
+        from: Route,
+        to: Route,
+        tolM: Double = 35.0,
+        stepM: Double = 25.0,
+        gapM: Double = 80.0,
+        minM: Double = 40.0,
+    ): List<TrafficSpan> {
+        if (from.trafficSpans.isEmpty() || from.polyline.size < 2 || to.polyline.size < 2) return emptyList()
+        val fromPoly = from.polyline
+        val toPoly = to.polyline
+        val cumFrom = com.lampp.nmaxconnect.feature.map.core.nav.RouteProjection.cumulative(fromPoly)
+        val cumTo = com.lampp.nmaxconnect.feature.map.core.nav.RouteProjection.cumulative(toPoly)
+        val proj = SegmentGrid(toPoly, cumTo)
+        val out = ArrayList<TrafficSpan>()
+        for (span in from.trafficSpans) {
+            val start = span.startMeters
+            val end = span.startMeters + span.lengthMeters
+            if (end <= start) continue
+            // Walk the span on [from] at stepM, projecting each sample onto [to].
+            val marks = ArrayList<Double>()
+            var d = start
+            var i = 0
+            while (d <= end) {
+                while (i < cumFrom.size - 2 && cumFrom[i + 1] < d) i++
+                val segLen = cumFrom[i + 1] - cumFrom[i]
+                val t = if (segLen <= 0.0) 0.0 else ((d - cumFrom[i]) / segLen).coerceIn(0.0, 1.0)
+                val a = fromPoly[i]; val b = fromPoly[i + 1]
+                val p = LatLng(a.lat + (b.lat - a.lat) * t, a.lng + (b.lng - a.lng) * t)
+                proj.along(p, tolM)?.let { marks += it }
+                d += stepM
+            }
+            if (marks.isEmpty()) continue
+            marks.sort()
+            var runStart = marks[0]
+            var runEnd = marks[0]
+            for (k in 1 until marks.size) {
+                val m = marks[k]
+                if (m - runEnd > gapM) {
+                    if (runEnd - runStart + stepM >= minM) out += TrafficSpan(span.level, runStart, runEnd - runStart + stepM)
+                    runStart = m
+                }
+                runEnd = m
+            }
+            if (runEnd - runStart + stepM >= minM) out += TrafficSpan(span.level, runStart, runEnd - runStart + stepM)
+        }
+        return out.sortedBy { it.startMeters }
+    }
+
+    /** Segments of a polyline bucketed into ~0.005 degree cells, so a point projects against a
+     *  handful of segments instead of every one (a ten-hour route has tens of thousands). */
+    internal class SegmentGrid(private val poly: List<LatLng>, private val cum: DoubleArray) {
+        private val cell = 0.005
+        private val map = HashMap<Long, MutableList<Int>>()
+        init {
+            for (i in 0 until poly.size - 1) {
+                val a = poly[i]; val b = poly[i + 1]
+                val x0 = Math.floor(minOf(a.lng, b.lng) / cell).toInt(); val x1 = Math.floor(maxOf(a.lng, b.lng) / cell).toInt()
+                val y0 = Math.floor(minOf(a.lat, b.lat) / cell).toInt(); val y1 = Math.floor(maxOf(a.lat, b.lat) / cell).toInt()
+                for (x in x0..x1) for (y in y0..y1) map.getOrPut(key(x, y)) { ArrayList() }.add(i)
+            }
+        }
+        private fun key(x: Int, y: Int): Long = (x.toLong() shl 32) xor (y.toLong() and 0xffffffffL)
+
+        /** Along-distance on the polyline of the nearest point to [p], or null if farther than [tolM]. */
+        fun along(p: LatLng, tolM: Double): Double? {
+            val cx = Math.floor(p.lng / cell).toInt(); val cy = Math.floor(p.lat / cell).toInt()
+            val latScale = Math.cos(Math.toRadians(p.lat))
+            var bestD = tolM
+            var bestAlong: Double? = null
+            for (x in cx - 1..cx + 1) {
+                for (y in cy - 1..cy + 1) {
+                    val segs = map[key(x, y)] ?: continue
+                    for (i in segs) {
+                        val a = poly[i]; val b = poly[i + 1]
+                        val bx = (b.lng - a.lng) * latScale; val by = b.lat - a.lat
+                        val px = (p.lng - a.lng) * latScale; val py = p.lat - a.lat
+                        val len2 = bx * bx + by * by
+                        val t = if (len2 <= 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+                        val dM = Math.hypot(px - bx * t, py - by * t) * 111_320.0
+                        if (dM < bestD) { bestD = dM; bestAlong = cum[i] + (cum[i + 1] - cum[i]) * t }
+                    }
+                }
+            }
+            return bestAlong
+        }
+    }
+
+    // --- traffic-aware routing (option 3) -------------------------------------
+
+    /** True when [poly] sets off against [headingDeg]: its direction over the first
+     *  [START_LOOK_M] is more than [AGAINST_DEG] off the way the car is traveling. A line too
+     *  short to judge is not against anything. */
+    internal fun startsAgainst(poly: List<LatLng>, headingDeg: Double): Boolean {
+        if (poly.size < 2) return false
+        val a = poly.first()
+        var run = 0.0
+        var b = a
+        for (i in 1 until poly.size) {
+            run += poly[i - 1].distanceTo(poly[i])
+            b = poly[i]
+            if (run >= START_LOOK_M) break
+        }
+        if (a.distanceTo(b) < 15.0) return false
+        val k = kotlin.math.cos(Math.toRadians(a.lat))
+        val brg = (Math.toDegrees(kotlin.math.atan2((b.lng - a.lng) * k, b.lat - a.lat)) + 360.0) % 360.0
+        val d = kotlin.math.abs((brg - headingDeg + 540.0) % 360.0 - 180.0)
+        return d > AGAINST_DEG
+    }
+    private const val START_LOOK_M = 80.0
+    private const val AGAINST_DEG = 120.0
+
+    /** Going on instead of turning around may cost this much over Google's best route... */
+    const val FORWARD_MAX_EXTRA_S = 180.0
+
+    /** ...or this share of the best route's time, when that is more. */
+    const val FORWARD_MAX_EXTRA_SHARE = 0.08
+
+    /**
+     * Which of Google's routes a reroute may follow, given the way the car is going. Google is
+     * asked without a heading, so its best route can start back the way the car came, and a
+     * route that tells a moving car to turn around is set aside for one that goes on
+     * ([startsAgainst]). Only while going on costs little, though: past [FORWARD_MAX_EXTRA_S]
+     * (or [FORWARD_MAX_EXTRA_SHARE] of the best time) turning around is the fast way. Without
+     * the limit a forward alternate 20 minutes longer was taken over the best route.
+     *
+     * The result leads with the route to follow. Empty means the open router's own route, which
+     * was asked WITH the heading and usually goes round the block: [openSeconds] is its time,
+     * free of traffic, compared with the best route's time free of traffic. The open router's
+     * clock runs fast, so with [openMeters] its time is first put on Google's: the route's
+     * length at the best route's average speed, within the 0.5 to 3 the other rebasing uses.
+     * Raw, a way round that was really nine minutes longer read as a minute shorter.
+     */
+    internal fun forwardChoice(google: List<Route>, headingDeg: Double, openSeconds: Double?, openMeters: Double? = null): List<Route> {
+        if (google.isEmpty()) return google
+        fun eta(r: Route) = r.durationInTrafficSeconds ?: r.durationSeconds
+        val best = google.minByOrNull { eta(it) }!!
+        val forward = google.filterNot { startsAgainst(it.polyline, headingDeg) }
+        if (best in forward) return forward
+        val allowance = maxOf(FORWARD_MAX_EXTRA_S, eta(best) * FORWARD_MAX_EXTRA_SHARE)
+        val affordable = forward.filter { eta(it) - eta(best) <= allowance }
+        if (affordable.isNotEmpty()) return affordable
+        if (openSeconds != null && openSeconds > 0.0) {
+            val cal = if (openMeters != null && openMeters > 0.0 && best.distanceMeters > 0.0 && best.durationSeconds > 0.0)
+                ((openMeters / openSeconds) / (best.distanceMeters / best.durationSeconds)).coerceIn(0.5, 3.0) else 1.0
+            if (openSeconds * cal - best.durationSeconds <= allowance) return emptyList()
+        }
+        return listOf(best) + google.filter { it !== best }
+    }
+
+    /** True if Google's traffic-aware route [google] takes a meaningfully DIFFERENT path than
+     *  OSRM's free-flow [osrm] — i.e. Google rerouted around a jam. Samples points along Google's
+     *  line and checks whether any strays > [thresholdM] from OSRM's line. */
+    internal fun divergent(osrm: Route, google: Route, thresholdM: Double = 700.0): Boolean {
+        val a = osrm.polyline
+        val b = google.polyline
+        if (a.size < 2 || b.size < 2) return false
+        return (1..5).any { k ->
+            val p = b[(b.size * k / 6).coerceIn(0, b.size - 1)]
+            a.minOf { p.distanceTo(it) } > thresholdM
+        }
+    }
+
+    /** Meters along [route] where a spur was detected (see [hasSpur]), or null. */
+    internal fun spurAt(route: List<LatLng>, course: List<LatLng>): Double? {
+        if (route.size < 3 || course.size < 2) return null
+        val cum = com.lampp.nmaxconnect.feature.map.core.nav.RouteProjection.cumulative(course)
+        val total = cum.last()
+        if (total < SPUR_MIN_M * 3) return null
+        // One latitude scale for the whole course (a route spans a few degrees at most): the
+        // per-projection cos() was most of the cost on a long route (review 2026-09-06).
+        val latScale = Math.cos(Math.toRadians(course[course.size / 2].lat))
+        val rcum = com.lampp.nmaxconnect.feature.map.core.nav.RouteProjection.cumulative(route)
+        val rtotal = rcum.last()
+        var seg = 0
+        var stretchStartR = 0.0
+        var stretchStartC = 0.0
+        var maxC = 0.0
+        for (i in route.indices) {
+            val p = route[i]
+            var best = Double.MAX_VALUE
+            var bestAlong = 0.0
+            fun scan(a: Int, b: Int) {
+                for (k in a..b) {
+                    val (along, d) = projectOnSegment(course[k], course[k + 1], cum[k], p, latScale)
+                    if (d < best) { best = d; bestAlong = along; seg = k }
+                }
+            }
+            scan((seg - 3).coerceAtLeast(0), (seg + 60).coerceAtMost(course.size - 2))
+            if (best > SPUR_LOCAL_M) scan(0, course.size - 2)
+            val r = rcum[i]
+            if (r < SPUR_END_SLACK_M || r > rtotal - SPUR_END_SLACK_M) {
+                stretchStartR = r; stretchStartC = bestAlong; maxC = bestAlong
+                continue
+            }
+            if (bestAlong > maxC) maxC = bestAlong
+            val traveled = r - stretchStartR
+            val progress = maxC - stretchStartC
+            if (traveled >= SPUR_MIN_M && progress < traveled * SPUR_PROGRESS_FRACTION) return r
+            if (progress >= traveled * SPUR_NORMAL_FRACTION) {
+                stretchStartR = r; stretchStartC = bestAlong; maxC = bestAlong
+            }
+        }
+        return null
+    }
+
+    private fun projectOnSegment(a: LatLng, b: LatLng, cumA: Double, p: LatLng, latScale: Double): Pair<Double, Double> {
+        val bx = (b.lng - a.lng) * latScale
+        val by = b.lat - a.lat
+        val px = (p.lng - a.lng) * latScale
+        val py = p.lat - a.lat
+        val len2 = bx * bx + by * by
+        val t = if (len2 <= 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+        val dx = px - bx * t
+        val dy = py - by * t
+        val segLen = Math.sqrt(len2) * 111_320.0
+        return (cumA + segLen * t) to Math.hypot(dx, dy) * 111_320.0
+    }
+
+    private const val SPUR_MIN_M = 80.0 // a stretch this long with too little progress is a spur
+    private const val SPUR_PROGRESS_FRACTION = 0.45 // progress along the course below this share of distance traveled (a 45-degree stub lands at ~37%)
+    private const val SPUR_NORMAL_FRACTION = 0.8 // progress at or above this share = normal driving, stretch resets
+    private const val SPUR_END_SLACK_M = 300.0 // origin/destination approaches may differ from the course
+    private const val SPUR_LOCAL_M = 200.0 // beyond this from the windowed match, search the whole course
+
+    internal fun sampleVias(poly: List<LatLng>, count: Int = 12): List<LatLng> {
+        if (poly.size < 3) return emptyList() // need at least one interior point
+        val interior = poly.size - 2
+        val n = count.coerceAtMost(interior)
+        return (1..n).map { poly[(1 + (interior - 1).toLong() * (it - 1) / (n - 1).coerceAtLeast(1)).toInt()] }
+    }
+
+    /** How far a stop may sit from Google's line before the reply is judged to have IGNORED it. A
+     *  stop is routinely set back from the road (a mall lot, a driveway), so this is generous; the
+     *  direct trip runs whole kilometers from a stop that was meant to bend it. */
+    internal const val STOP_ON_LINE_M = 250.0
+
+    /** The vertex of [poly] nearest each of [stops], in order, or null when a stop is farther than
+     *  [tolM] from the line or the stops do not follow it in trip order. Google's geometry is dense
+     *  (a vertex every few tens of meters), so nearest-vertex is within a pixel of a true projection
+     *  and needs no per-segment math. */
+    internal fun stopIndicesOn(poly: List<LatLng>, stops: List<LatLng>, tolM: Double = STOP_ON_LINE_M): List<Int>? {
+        if (poly.size < 2) return null
+        var from = 0
+        val out = ArrayList<Int>(stops.size)
+        for (stop in stops) {
+            var best = -1; var bestD = Double.MAX_VALUE
+            for (i in from until poly.size) {
+                val d = poly[i].distanceTo(stop)
+                if (d < bestD) { bestD = d; best = i }
+            }
+            if (best < 0 || bestD > tolM) return null
+            out += best
+            from = best
+        }
+        return out
+    }
+
+    /** Whether Google's reply actually went THROUGH the stops it was asked for (issue #600, 2026-09-21).
+     *  A template drift that dropped the waypoint groups would hand back the direct trip and read as
+     *  a valid route; this is the guard that turns that into the old direct-trip handling. */
+    internal fun stopsOnLine(poly: List<LatLng>, stops: List<LatLng>, tolM: Double = STOP_ON_LINE_M): Boolean =
+        stops.isEmpty() || stopIndicesOn(poly, stops, tolM) != null
+
+    /** The via list for snapping the open router onto Google's line on a trip WITH stops: the
+     *  samples of each leg of [poly] (split at the stops) with the real stop between them, so the
+     *  snapped route bends where Google's did and still calls at every stop. Null when a stop is not
+     *  on the line. The caller passes the stops' positions in the result as [routeVia]'s `looseVias`:
+     *  only the SAMPLED points are on the carriageway by construction, and a stop that snaps far
+     *  (a mall lot, a driveway) is a stop, not the appendix the strict check refuses. */
+    internal fun sampleViasThrough(poly: List<LatLng>, stops: List<LatLng>, perLeg: Int = 12): List<LatLng>? {
+        val idx = stopIndicesOn(poly, stops) ?: return null
+        val out = ArrayList<LatLng>()
+        var start = 0
+        for ((k, at) in idx.withIndex()) {
+            out += sampleVias(poly.subList(start, at + 1), perLeg)
+            out += stops[k]
+            start = at
+        }
+        out += sampleVias(poly.subList(start, poly.size), perLeg)
+        return out
+    }
+}

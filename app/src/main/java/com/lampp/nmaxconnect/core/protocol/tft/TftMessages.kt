@@ -18,7 +18,7 @@ object TftService {
     const val GPS_STATUS = 13
     const val MAP_ZOOM_LEVEL = 14
     const val ROUTE_CALC_PROGRESS = 15
-    const val SPEED_LIMIT = 17
+    const val BT_THROUGHPUT_TIMEOUT = 16
     const val IMAGE_STOPPED = 20
     const val DAY_NIGHT_MODE = 31
     const val AUTH_REQUEST = 33
@@ -86,16 +86,14 @@ object TftMessages {
     fun dayNight(mode: DayNight) = value(TftService.DAY_NIGHT_MODE, mode.wire)
     fun esnAck(validated: Boolean) = value(TftService.ESN_ACK, validated)
 
-    fun routeCalcProgress(percent: Int): ByteArray {
-        require(percent in 0..100) { "progress $percent" }
-        return value(TftService.ROUTE_CALC_PROGRESS, percent)
-    }
+    /** 16: Garmin sends the last frame's round trip, in 100 ms steps, after each ACK (meaning unverified). */
+    fun throughputTimeout(tenths: Int) = value(TftService.BT_THROUGHPUT_TIMEOUT, tenths)
 
     fun imageStopped(): ByteArray =
         NaviLite.encode(FrameType.MCU_UPDATE, TftService.IMAGE_STOPPED, PayloadType.VALUE, ByteArray(0))
 
     fun currentRoadName(name: String): ByteArray =
-        pointer(TftService.CUR_ROAD_NAME, NaviLite.dashAscii(name, NaviLite.MAX_ROAD_NAME).takeIf { it.isNotEmpty() } ?: SPACE)
+        pointer(TftService.CUR_ROAD_NAME, NaviLite.dashUtf8(name, NaviLite.MAX_ROAD_NAME).takeIf { it.isNotEmpty() } ?: SPACE)
 
     /** [turnIcon] codes: docs/bike-protocol.md §3.3. */
     fun nextTurn(turnIcon: Int, distance: Float, unit: String, nextRoad: String): ByteArray {
@@ -106,11 +104,6 @@ object TftMessages {
             le(7 + u.size + road.size).put(turnIcon.toByte()).putFloat(distance)
                 .put(u.size.toByte()).put(road.size.toByte()).put(u).put(road),
         )
-    }
-
-    fun speedLimit(limit: Float, unit: String = "km/h"): ByteArray {
-        val u = NaviLite.dashAscii(unit)
-        return pointer(TftService.SPEED_LIMIT, le(5 + u.size).putFloat(limit).put(u.size.toByte()).put(u))
     }
 
     /**

@@ -23,3 +23,4 @@ complexity:
     ignoreAnnotated: ['Composable']
   TooManyFunctions:
     ignorePrivate: true
+    ignoreOverridden: true # interface members are the interface's count, not the class's

@@ -6,8 +6,6 @@ import com.lampp.nmaxconnect.core.di.ApplicationScope
 import com.lampp.nmaxconnect.core.di.MainDispatcher
 import com.lampp.nmaxconnect.core.location.GeoPoint
 import com.lampp.nmaxconnect.core.navigation.haversine
-import com.mapbox.geojson.MultiPolygon
-import com.mapbox.geojson.Point
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -18,11 +16,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import vn.vietmap.vietmapsdk.offline.OfflineGeometryRegionDefinition
-import vn.vietmap.vietmapsdk.offline.OfflineManager
-import vn.vietmap.vietmapsdk.offline.OfflineRegion
-import vn.vietmap.vietmapsdk.offline.OfflineRegionError
-import vn.vietmap.vietmapsdk.offline.OfflineRegionStatus
+import org.maplibre.android.offline.OfflineGeometryRegionDefinition
+import org.maplibre.android.offline.OfflineManager
+import org.maplibre.android.offline.OfflineRegion
+import org.maplibre.android.offline.OfflineRegionError
+import org.maplibre.android.offline.OfflineRegionStatus
+import org.maplibre.geojson.Geometry
+import org.maplibre.geojson.MultiPolygon
+import org.maplibre.geojson.Point
 
 /** The rider's saved home area (Settings). */
 sealed interface AreaMap {
@@ -34,12 +35,13 @@ sealed interface AreaMap {
 }
 
 /**
- * Offline VietMap regions, so the dash map keeps drawing through dead zones:
+ * Offline OpenFreeMap regions ([MapStyle], the dash's and Map tab's tiles), so the maps keep drawing through dead zones:
  * - [prefetch]: the map along a route, when guidance starts or reroutes;
  * - [saveArea]: a [AREA_RADIUS_M] square around the rider, from Settings, kept until deleted.
  *
- * VietMap's vector tiles stop at z15 (overzoomed above, checked 2026-10-18) and day/night styles share them, so
- * both styles are saved at z12–15 (25 tiles = 1 VietMap transaction). Route regions are kept (newest
+ * Day and night styles share the vector tiles; both are saved at z12–15 (MapLibre stops at the source's maxzoom,
+ * overzooming above it); the area also at z10–11, where the ride maps
+ * frame a whole ride (a handful of tiles). Route regions are kept (newest
  * [KEEP_ROUTES]) instead of deleted per trip: the first one also fetches the styles' glyph ranges (6 fonts), and
  * deleting the last region would throw those away. Metadata tells them apart: a timestamp for a route, [AREA_TAG].
  */
@@ -57,20 +59,21 @@ class OfflineMaps @Inject constructor(
     private var areaGen = 0
 
     fun prefetch(route: List<GeoPoint>) {
-        if (!VietMapStyle.available || route.size < 2) return
+        if (route.size < 2) return
         val area = corridorBoxes(route).toMultiPolygon()
         withRegions { offline, regions ->
             regions.filter { it.tag.toLongOrNull() != null }
                 .sortedByDescending { it.tag.toLong() }
                 .drop((KEEP_ROUTES - 1) * STYLES.size)
                 .forEach { it.delete(LogDelete) }
-            create(offline, area, System.currentTimeMillis().toString(), ::logWhenSaved)
+            create(offline, area, System.currentTimeMillis().toString(), onCreated = ::logWhenSaved)
         }
     }
 
     /** Reads what's saved on disk and resumes an area download a restart cut short. */
-    fun refreshArea() = withRegions { _, regions ->
+    fun refreshArea() = withRegions { offline, regions ->
         val saved = regions.filter { it.tag == AREA_TAG }
+        topUpArea(offline, saved, regions.filter { it.tag == AREA_LOW_TAG })
         val gen = resetArea(if (saved.isEmpty()) AreaMap.None else _area.value)
         saved.forEach { region ->
             region.getStatus(
@@ -93,7 +96,29 @@ class OfflineMaps @Inject constructor(
         deleteAreas(regions)
         val gen = resetArea(AreaMap.Downloading(0))
         val box = corridorBoxes(listOf(center, center), padMeters = AREA_RADIUS_M)
-        create(offline, box.toMultiPolygon(), AREA_TAG) { observeArea(it, gen) }
+        create(offline, box.toMultiPolygon(), AREA_TAG, AREA_MIN_ZOOM) { observeArea(it, gen) }
+    }
+
+    /** Areas saved before z10–11 was: adds those zooms as their own [AREA_LOW_TAG] regions, not a full re-download. */
+    private fun topUpArea(offline: OfflineManager, saved: List<OfflineRegion>, low: List<OfflineRegion>) {
+        val old = saved.firstOrNull { it.definition.minZoom > AREA_MIN_ZOOM }?.definition as? OfflineGeometryRegionDefinition
+        val area = old?.geometry
+        if (area != null && low.isEmpty()) {
+            create(offline, area, AREA_LOW_TAG, AREA_MIN_ZOOM, MIN_ZOOM - 1, onCreated = ::logWhenSaved)
+        }
+        low.forEach { region ->
+            region.getStatus(
+                object : OfflineRegion.OfflineRegionStatusCallback {
+                    override fun onStatus(status: OfflineRegionStatus?) {
+                        if (status?.isComplete == false) logWhenSaved(region)
+                    }
+
+                    override fun onError(error: String?) {
+                        Log.w(TAG, "area top-up status: $error")
+                    }
+                },
+            )
+        }
     }
 
     fun deleteArea() = withRegions { _, regions ->
@@ -101,7 +126,7 @@ class OfflineMaps @Inject constructor(
         resetArea(AreaMap.None)
     }
 
-    private fun deleteAreas(regions: List<OfflineRegion>) = regions.filter { it.tag == AREA_TAG }.forEach {
+    private fun deleteAreas(regions: List<OfflineRegion>) = regions.filter { it.tag == AREA_TAG || it.tag == AREA_LOW_TAG }.forEach {
         it.setDownloadState(OfflineRegion.STATE_INACTIVE)
         it.delete(LogDelete)
     }
@@ -129,13 +154,20 @@ class OfflineMaps @Inject constructor(
         }
     }
 
-    private fun create(offline: OfflineManager, area: MultiPolygon, tag: String, onCreated: (OfflineRegion) -> Unit) {
+    private fun create(
+        offline: OfflineManager,
+        area: Geometry,
+        tag: String,
+        minZoom: Double = MIN_ZOOM,
+        maxZoom: Double = MAX_ZOOM,
+        onCreated: (OfflineRegion) -> Unit,
+    ) {
         for (style in STYLES) {
             val definition = OfflineGeometryRegionDefinition(
-                VietMapStyle.url(style),
+                style,
                 area,
-                MIN_ZOOM,
-                MAX_ZOOM,
+                minZoom,
+                maxZoom,
                 PIXEL_RATIO,
                 false,
             )
@@ -210,12 +242,14 @@ class OfflineMaps @Inject constructor(
 
     private companion object {
         const val TAG = "OfflineMaps"
-        val STYLES = listOf(VietMapStyle.DAY, VietMapStyle.NIGHT)
+        val STYLES = listOf(MapStyle.url(false), MapStyle.url(true))
         const val KEEP_ROUTES = 5
         const val AREA_TAG = "area"
+        const val AREA_LOW_TAG = "area-low"
+        const val AREA_MIN_ZOOM = 10.0 // a ride of up to ~40 km fills the ride map's card
         const val AREA_RADIUS_M = 15_000.0 // a 30 km square: most of a city
         const val MIN_ZOOM = 12.0
-        const val MAX_ZOOM = 15.0 // the tile source's maxzoom
+        const val MAX_ZOOM = 15.0 // capped by MapLibre at the source's maxzoom
         const val PIXEL_RATIO = 1f // the dash renders at 160 dpi
     }
 }

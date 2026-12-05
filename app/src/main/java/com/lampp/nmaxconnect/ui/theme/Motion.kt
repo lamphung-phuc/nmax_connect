@@ -7,6 +7,7 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.InfiniteRepeatableSpec
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.infiniteRepeatable
@@ -31,6 +32,8 @@ object AppMotion {
     private const val FADE_THROUGH_OUT_MS = 90
     private const val FADE_THROUGH_IN_MS = 210
     private const val PULSE_MS = 1400
+    private const val BACK_GESTURE_MS = 300
+    private const val BACK_GESTURE_OUT_MS = 90
 
     fun <T> spatial(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.9f, stiffness = 700f)
     fun <T> spatialFast(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.9f, stiffness = 1400f)
@@ -60,6 +63,19 @@ object AppMotion {
     val backwardEnter: EnterTransition = slideInHorizontally(offset) { -it / 10 } + fadeIn(effects())
     val backwardExit: ExitTransition = slideOutHorizontally(offset) { it / 10 } + fadeOut(effectsFast())
 
+    /**
+     * Shared axis X backward, scrubbed by the back gesture. The gesture seeks by time, so it needs tweens (with the
+     * springs the fast fade was over at a third of the swipe) and M3's shared axis timing: the screen on top fades out
+     * in the first 30 %, the one below fades in after, so the two never show half-and-half.
+     */
+    private fun <T> backGesture(durationMs: Int = BACK_GESTURE_MS, delayMs: Int = 0) =
+        tween<T>(durationMs, delayMs, LinearEasing)
+    val backGestureEnter: EnterTransition =
+        slideInHorizontally(backGesture()) { -it / 10 } +
+            fadeIn(backGesture(BACK_GESTURE_MS - BACK_GESTURE_OUT_MS, BACK_GESTURE_OUT_MS))
+    val backGestureExit: ExitTransition =
+        slideOutHorizontally(backGesture()) { it / 10 } + fadeOut(backGesture(BACK_GESTURE_OUT_MS))
+
     /** Container size follows the content with the spatial spring; the old content isn't clipped while it fades. */
     val sizeTransform = SizeTransform(clip = false) { _, _ -> size }
 
@@ -69,7 +85,7 @@ object AppMotion {
         if (forward) ContentTransform(forwardEnter, forwardExit, sizeTransform = sizeTransform)
         else ContentTransform(backwardEnter, backwardExit, sizeTransform = sizeTransform)
 
-    /** Shared axis Y, fast: the next item in a sequence pushes the current one up (turn banner while riding). */
+    /** Shared axis Y, fast: the next item of a live sequence (turn banner maneuvers), read while riding. */
     fun sharedAxisYFast() = ContentTransform(
         slideInVertically(offsetFast) { it / 4 } + fadeIn(effectsFast()),
         slideOutVertically(offsetFast) { -it / 4 } + fadeOut(effectsFast()),

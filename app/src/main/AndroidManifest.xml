@@ -16,18 +16,57 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The bike as a companion device (auto connect): start the link, and maybe use location, from the background. -->
+    <uses-feature android:name="android.software.companion_device_setup" android:required="false" />
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_RUN_IN_BACKGROUND" />
+    <uses-permission android:name="android.permission.REQUEST_COMPANION_START_FOREGROUND_SERVICES_FROM_BACKGROUND" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- The drive as an Android 16 live update: status bar chip and lock screen bar. -->
+    <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Calls on the dash (optional, asked from Settings) -->
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <uses-permission android:name="android.permission.READ_CALL_LOG" />
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- In-app patcher: installs the patched Waze/Maps build, and asks to uninstall an old one signed with another key. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <!-- Saving a ride share card to the gallery before Android 10 (MediaStore needs no permission from 10 on). -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
+
+    <uses-feature
+        android:name="android.hardware.location.gps"
+        android:required="false" />
+
+    <!-- Android 11+ package visibility: spoken directions need the TTS engines, the search mic a voice input app. -->
+    <queries>
+        <!-- Waze NMAX: the Navigate tab shows its icon and opens it. -->
+        <package android:name="com.lampp.wazenmax" />
+        <!-- Our patched Google Maps: the dash binds its map-render service. -->
+        <package android:name="app.morphe.android.apps.maps.nmaxconnect" />
+        <intent>
+            <action android:name="com.lampp.nmaxconnect.gmaps.action.BIND" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+        <intent>
+            <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="com.lampp.nmaxconnect.waze.action.BIND" />
+        </intent>
+    </queries>
 
     <application
         android:name=".NmaxConnectApplication"
+        android:largeHeap="true"
         android:allowBackup="true"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
@@ -66,8 +105,24 @@
 
         <service
             android:name=".core.bike.BikeLinkService"
-            android:exported="false"
+            android:exported="true"
             android:foregroundServiceType="connectedDevice|location" />
+
+        <!-- Maps NMAX and Waze NMAX ask here whether to start the bike link (BikeLinkService checks a token). -->
+        <provider
+            android:name=".core.bike.PatchStartProvider"
+            android:authorities="${applicationId}.patchstart"
+            android:exported="true" />
+
+        <!-- Auto connect: the bike powering on links to the phone over Bluetooth. -->
+        <receiver
+            android:name=".core.bike.BikePowerOnReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <service
             android:name=".core.bike.ccu.DashNotificationListener"
@@ -79,10 +134,49 @@
             </intent-filter>
         </service>
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+        <provider
+            android:name=".feature.map.MapFileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/provider_paths" />
+        </provider>
+
         <service
-            android:name=".core.navigation.NavigationService"
+            android:name=".feature.map.service.NavigationService"
             android:exported="false"
             android:foregroundServiceType="location" />
+
+        <!-- Keeps long downloads alive in the background. -->
+        <service
+            android:name=".feature.map.download.DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- PackageInstaller outcome of the patcher's install. -->
+        <receiver
+            android:name=".core.patcher.InstallResultReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".core.bike.EndOtherTripReceiver"
+            android:exported="false" />
+
+        <!-- Carriers that gate satellite service to approved apps allow this app's traffic. -->
+        <meta-data
+            android:name="android.telephony.PROPERTY_SATELLITE_DATA_OPTIMIZED"
+            android:value="${applicationId}" />
     </application>
 
 </manifest>

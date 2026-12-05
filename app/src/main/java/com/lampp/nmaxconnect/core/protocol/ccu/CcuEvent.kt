@@ -71,7 +71,9 @@ sealed interface CcuEvent {
     data object ClockRequest : CcuEvent
     data object LanguageRequest : CcuEvent
     data class CommandError(val command: Int, val code: Int, val message: String) : CcuEvent
-    class Unknown(val command: Int, val body: ByteArray) : CcuEvent
+    class Unknown(val command: Int, val body: ByteArray) : CcuEvent {
+        override fun toString() = "Unknown(command=$command, body=${body.joinToString(" ") { "%02x".format(it) }})"
+    }
     data class Malformed(val command: Int, val reason: String) : CcuEvent
 
     companion object {

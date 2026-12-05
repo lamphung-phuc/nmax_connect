@@ -20,10 +20,28 @@
     <string name="debug_section_stream" translatable="false">Dash stream</string>
     <string name="debug_source_off" translatable="false">Off</string>
     <string name="debug_source_pattern" translatable="false">Pattern</string>
-    <string name="debug_source_vietmap" translatable="false">VietMap</string>
+    <string name="debug_source_map" translatable="false">Map</string>
+    <string name="debug_type_full" translatable="false">3 Full</string>
+    <string name="debug_type_nav" translatable="false">0 Nav</string>
+    <string name="debug_type_junction" translatable="false">1 JCV</string>
+    <string name="debug_type_other" translatable="false">4 Other</string>
+    <string name="debug_nav_status_0" translatable="false">Nav status 0</string>
+    <string name="debug_nav_status_1" translatable="false">Nav status 1</string>
+    <string name="debug_zoom_in" translatable="false">Zoom +</string>
+    <string name="debug_zoom_out" translatable="false">Zoom −</string>
     <string name="debug_stream_hint" translatable="false">Sent as fast as the dash ACKs while it requests video. Preview shows the frame either way.</string>
-    <string name="debug_no_tile_key" translatable="false">VietMap needs VIETMAP_TILE_KEY in local.properties (rebuild after adding).</string>
     <string name="debug_preview_cd" translatable="false">Preview of the frame sent to the dash</string>
-    <string name="debug_stats" translatable="false" tools:ignore="PluralsCandidate">%1$d frames · %2$.1f fps · ACK %3$d ms · %4$d KB</string>
+    <string name="debug_stats" translatable="false" tools:ignore="PluralsCandidate">%1$d frames · %2$.1f fps · %3$d KB\nencode %4$d · write %5$d · ACK %6$d ms</string>
+    <string name="debug_quality_30" translatable="false">q30</string>
+    <string name="debug_quality_40" translatable="false">q40</string>
+    <string name="debug_quality_55" translatable="false">q55</string>
+    <string name="debug_quality_70" translatable="false">q70</string>
+    <string name="debug_quality_85" translatable="false">q85</string>
+    <string name="debug_encode_after" translatable="false">Encode after ACK</string>
+    <string name="debug_encode_during" translatable="false">Encode during ACK</string>
+    <string name="debug_in_flight_1" translatable="false">1 in flight</string>
+    <string name="debug_in_flight_2" translatable="false">2 in flight</string>
+    <string name="debug_timeout_off" translatable="false">No 16</string>
+    <string name="debug_timeout_on" translatable="false">Send 16 (RTT)</string>
     <string name="debug_section_events" translatable="false">Events</string>
 </resources>

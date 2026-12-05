@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -34,6 +33,8 @@ import androidx.compose.ui.unit.dp
 import com.lampp.nmaxconnect.R
 import com.lampp.nmaxconnect.core.map.DashHud
 import com.lampp.nmaxconnect.core.protocol.tft.DisplayModel
+import com.lampp.nmaxconnect.core.settings.DashItem
+import com.lampp.nmaxconnect.core.settings.DashLayout
 import com.lampp.nmaxconnect.core.settings.DashStat
 import com.lampp.nmaxconnect.ui.components.GroupedItems
 import com.lampp.nmaxconnect.ui.components.GroupedRow
@@ -50,7 +51,7 @@ val dashHelpTopics = listOf(
         icon = Icons.Filled.Insights,
         pages = listOf(
             HelpPage(R.string.home_dash_turns, listOf(R.string.help_dash_turns_1)) {
-                MarkedPreview(turns = true, stats = false, marker = 1, at = TURN_COLUMN)
+                MarkedPreview(turns = true, stats = false, marker = 1, at = TURN_CARD)
             },
             HelpPage(R.string.home_dash_stats, listOf(R.string.help_dash_stats_1, R.string.help_dash_stats_2)) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -81,17 +82,21 @@ val dashHelpTopics = listOf(
     ),
 )
 
-// Spots in DashMockup's layout: the turn arrow at the left edge (marker half outside), and right of the stats list,
-// under the zoom buttons, so it doesn't cover the stat icons.
-private val TURN_COLUMN = BiasAlignment(-1f, -0.45f)
-private val STATS = BiasAlignment(-0.3f, 0.6f)
+// Spots on the default card layout (DashHud.DEFAULT_SPOTS): right of the turn card (top left), right of the stats grid
+// (bottom left, right of the zoom buttons).
+private val TURN_CARD = BiasAlignment(-0.16f, -0.53f)
+private val STATS = BiasAlignment(0.12f, 0.43f)
 
 /** The tab's own preview render with one marker on the area the caption names. */
 @Composable
 private fun MarkedPreview(turns: Boolean, stats: Boolean, marker: Int, at: Alignment) {
     Box {
-        DashPreview(DisplayModel.IMWW23, turns, stats, DashStat.entries.toSet())
-        HelpMarker(marker, Modifier.align(at).offset(x = if (at == TURN_COLUMN) (-8).dp else 0.dp))
+        val shown = buildSet {
+            if (turns) add(DashItem.TURN)
+            if (stats) add(DashItem.STATS)
+        }
+        DashPreview(DisplayModel.IXWW22, sampleCards(DashLayout(shown = shown)))
+        HelpMarker(marker, Modifier.align(at))
     }
 }
 

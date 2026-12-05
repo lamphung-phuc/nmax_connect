@@ -9,8 +9,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The reconnect loop both bike links share: [connectAndServe] (true = reached Ready, which resets the backoff), then on
@@ -23,6 +26,8 @@ internal suspend fun superviseLink(
     hasPermission: () -> Boolean,
     onConnecting: (attempt: Int) -> Unit,
     onRetrying: (inMs: Long, reason: String) -> Unit,
+    /** Ends a wait between retries early (the bike's Bluetooth link just came up). */
+    wake: Flow<Unit>? = null,
     connectAndServe: suspend () -> Boolean,
 ) {
     var failures = 0
@@ -43,7 +48,7 @@ internal suspend fun superviseLink(
         val wait = BikeLinkRepository.reconnectDelayMs(failures)
         Log.i(tag, "link down ($reason); retry #$failures in $wait ms")
         onRetrying(wait, reason)
-        delay(wait)
+        if (wake == null) delay(wait) else withTimeoutOrNull(wait) { wake.first() }
     }
 }
 
