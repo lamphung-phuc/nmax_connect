@@ -1,6 +1,8 @@
 package com.lampp.nmaxconnect.ui.components
 
 import android.Manifest
+import android.app.AppOpsManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -15,8 +17,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Bluetooth
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PowerSettingsNew
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -104,6 +108,12 @@ enum class AppPermission(val runtime: List<String>) {
 
     /** Notification listener: special access granted in system settings, not by a dialog. */
     DASH_NOTIFICATIONS(emptyList()),
+
+    /** Install unknown apps: special access, so the app can install the patched apps and its own updates. */
+    INSTALL_APPS(emptyList()),
+
+    /** Xiaomi Autostart (MIUI / HyperOS): off, it blocks the bike's wake-up and the patched apps' start. Special access. */
+    AUTOSTART(emptyList()),
     ;
 
     companion object {
@@ -112,6 +122,9 @@ enum class AppPermission(val runtime: List<String>) {
          * granted. Notifications and the dash extras are optional, asked for only when the rider opts in.
          */
         val required = listOf(BLUETOOTH, LOCATION)
+
+        /** What this phone lists: Autostart only exists on Xiaomi. */
+        val shown: List<AppPermission> = entries.filter { it != AUTOSTART || isXiaomi }
     }
 }
 
@@ -124,17 +137,37 @@ fun grantedPermissions(context: Context): Set<AppPermission> = AppPermission.ent
         // READ_PHONE_STATE alone gives call state; the rest only add the name and answer / hang-up.
         AppPermission.DASH_CALLS ->
             ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE) == PackageManager.PERMISSION_GRANTED
+        AppPermission.INSTALL_APPS -> context.packageManager.canRequestPackageInstalls()
+        AppPermission.AUTOSTART -> !isXiaomi || miuiAutostartAllowed(context)
     }
 }
 
-/** Where [permission] is turned on or off by hand: the notification-access screen or the app's settings page. */
+/** Redmi and POCO phones report Xiaomi too. */
+private val isXiaomi = Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true)
+
+/** MIUI keeps Autostart as hidden app op 10008; unreadable (a new HyperOS) counts as allowed, so the row doesn't nag. */
+private fun miuiAutostartAllowed(context: Context): Boolean = runCatching {
+    val ops = context.getSystemService(AppOpsManager::class.java)
+    val check = AppOpsManager::class.java.getMethod("checkOpNoThrow", Int::class.java, Int::class.java, String::class.java)
+    check.invoke(ops, MIUI_OP_AUTOSTART, context.applicationInfo.uid, context.packageName) == AppOpsManager.MODE_ALLOWED
+}.getOrDefault(true)
+
+private const val MIUI_OP_AUTOSTART = 10008
+
+/** Where [permission] is turned on or off by hand: its special-access screen or the app's settings page. */
 fun openPermissionSettings(context: Context, permission: AppPermission) {
-    val intent = if (permission == AppPermission.DASH_NOTIFICATIONS) {
-        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-    } else {
-        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+    val app = Uri.fromParts("package", context.packageName, null)
+    val intent = when (permission) {
+        AppPermission.DASH_NOTIFICATIONS -> Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+        AppPermission.INSTALL_APPS -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, app)
+        AppPermission.AUTOSTART -> Intent().setComponent(
+            ComponentName("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"),
+        )
+        else -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)
     }
-    context.startActivity(intent)
+    // The Security app may have moved or locked the Autostart list: the app page still links it.
+    runCatching { context.startActivity(intent) }
+        .onFailure { context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, app)) }
 }
 
 /**
@@ -175,6 +208,8 @@ fun PermissionRow(
         AppPermission.DASH_NOTIFICATIONS ->
             Triple(R.string.settings_dash_notifications, R.string.settings_dash_notifications_on, Icons.AutoMirrored.Filled.Message)
         AppPermission.DASH_CALLS -> Triple(R.string.settings_dash_calls, R.string.settings_dash_calls_on, Icons.Filled.Call)
+        AppPermission.INSTALL_APPS -> Triple(R.string.perm_install_apps, R.string.perm_install_apps_body, Icons.Filled.InstallMobile)
+        AppPermission.AUTOSTART -> Triple(R.string.perm_autostart, R.string.perm_autostart_body, Icons.Filled.PowerSettingsNew)
     }
     GroupedRow(
         headline = stringResource(title),

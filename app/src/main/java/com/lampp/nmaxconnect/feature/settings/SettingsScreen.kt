@@ -1,5 +1,6 @@
 package com.lampp.nmaxconnect.feature.settings
 
+import android.app.Activity
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -8,6 +9,9 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.text.format.Formatter
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.RequiresApi
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
@@ -78,10 +82,14 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lampp.nmaxconnect.R
+import com.lampp.nmaxconnect.core.bike.BikeCompanion
 import com.lampp.nmaxconnect.core.bike.BondedBike
 import com.lampp.nmaxconnect.core.map.AreaMap
 import com.lampp.nmaxconnect.core.settings.AppTheme
+import com.lampp.nmaxconnect.core.settings.DashMapSource
 import com.lampp.nmaxconnect.core.update.AppUpdate
+import com.lampp.nmaxconnect.core.update.AppUpdateFailure
+import com.lampp.nmaxconnect.core.update.AppUpdateState
 import com.lampp.nmaxconnect.feature.bike.bikeHelpTopics
 import com.lampp.nmaxconnect.feature.debug.debugHelpTopics
 import com.lampp.nmaxconnect.feature.home.homeHelpTopics
@@ -103,27 +111,69 @@ import com.lampp.nmaxconnect.ui.theme.AppMotion
 import com.lampp.nmaxconnect.ui.theme.NmaxConnectTheme
 
 @Composable
+@Suppress("CyclomaticComplexMethod") // one branch per intercepted action
 fun SettingsRoute(
     onOpenDebug: () -> Unit,
+    onOpenCredits: () -> Unit,
     modifier: Modifier = Modifier,
     openBikePicker: Boolean = false,
     viewModel: SettingsViewModel = hiltViewModel(),
+    patchedApps: PatchedAppsViewModel = hiltViewModel(),
 ) {
     LaunchedEffect(Unit) { if (openBikePicker) viewModel.onAction(SettingsUiAction.ChangeBike) }
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val apps by patchedApps.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var granted by remember { mutableStateOf(grantedPermissions(context)) }
     val requestPermission = rememberPermissionRequest { granted = grantedPermissions(context) }
+    // Auto connect turns on only once the rider allows the companion pairing (its system dialog).
+    val pairDialog = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) {
+        if (it.resultCode == Activity.RESULT_OK) viewModel.onAction(SettingsUiAction.SetAutoConnect(true))
+    }
+    // Saved on before the pairing was asked for, or the pairing was removed: off, so a tap asks for it.
+    LaunchedEffect(uiState.bikeLoaded, uiState.autoConnect, uiState.bike?.mac) {
+        val paired = uiState.bike?.mac?.let { BikeCompanion.isPaired(context, it) } == true
+        if (uiState.bikeLoaded && uiState.autoConnect && !paired) {
+            viewModel.onAction(SettingsUiAction.SetAutoConnect(false))
+        }
+    }
     LifecycleResumeEffect(Unit) {
         granted = grantedPermissions(context)
+        // The rider may have installed or removed a patched app meanwhile.
+        patchedApps.onAction(PatchedAppsUiAction.Refresh)
         onPauseOrDispose {}
+    }
+    val turnOnAutoConnect = {
+        val mac = uiState.bike?.mac
+        when {
+            mac == null -> viewModel.onAction(SettingsUiAction.ChangeBike)
+            BikeCompanion.isPaired(context, mac) -> viewModel.onAction(SettingsUiAction.SetAutoConnect(true))
+            else -> BikeCompanion.pair(context, mac) { sender -> pairDialog.launch(IntentSenderRequest.Builder(sender).build()) }
+        }
     }
     SettingsScreen(
         uiState = uiState.copy(granted = granted, language = currentLanguage(context).takeIf { languageSupported() }),
+        apps = apps,
+        onPatchAction = patchedApps::onAction,
         onAction = {
             when (it) {
                 SettingsUiAction.OpenDebug -> onOpenDebug()
+                SettingsUiAction.OpenCredits -> onOpenCredits()
                 is SettingsUiAction.SetLanguage -> setLanguage(context, it.language)
+                is SettingsUiAction.SetDashMapSource -> {
+                    val missing = when (it.source) {
+                        DashMapSource.WAZE -> !viewModel.wazeInstalled()
+                        DashMapSource.GMAPS -> !viewModel.gmapsInstalled()
+                        DashMapSource.AUTO, DashMapSource.OSM -> false
+                    }
+                    if (missing) {
+                        val app = context.getString(it.source.label())
+                        Toast.makeText(context, context.getString(R.string.settings_dash_map_missing, app), Toast.LENGTH_LONG).show()
+                    } else {
+                        viewModel.onAction(it)
+                    }
+                }
+                is SettingsUiAction.SetAutoConnect -> if (it.on) turnOnAutoConnect() else viewModel.onAction(it)
                 is SettingsUiAction.TogglePermission ->
                     if (it.permission in granted) openPermissionSettings(context, it.permission) else requestPermission(it.permission)
                 else -> viewModel.onAction(it)
@@ -134,36 +184,48 @@ fun SettingsRoute(
 }
 
 @Composable
+@Suppress("CyclomaticComplexMethod") // one row per setting
 fun SettingsScreen(
     uiState: SettingsUiState,
     onAction: (SettingsUiAction) -> Unit,
     modifier: Modifier = Modifier,
+    apps: PatchedAppsUiState = PatchedAppsUiState(),
+    onPatchAction: (PatchedAppsUiAction) -> Unit = {},
 ) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
     var showDonate by rememberSaveable { mutableStateOf(false) }
     if (showDonate) DonateDialog(onDismiss = { showDonate = false })
-    (uiState.update as? UpdateState.Available)?.takeIf { it.open }?.let {
-        UpdateDialog(it.update, onDismiss = { onAction(SettingsUiAction.DismissUpdate) })
+    (uiState.update as? AppUpdateState.Available)?.takeIf { it.open }?.let {
+        UpdateDialog(
+            update = it.update,
+            onInstall = { onAction(SettingsUiAction.InstallUpdate(it.update)) },
+            onDismiss = { onAction(SettingsUiAction.DismissUpdate) },
+        )
     }
-    AppScaffold(title = stringResource(R.string.tab_settings), modifier = modifier, onHelp = { showHelp = true }) {
+    AppScaffold(
+        title = stringResource(R.string.tab_settings),
+        modifier = modifier,
+        onHelp = { showHelp = true },
+        loading = !uiState.bikeLoaded,
+    ) {
         sectionHeader(R.string.settings_section_bike)
         item { BikeGroup(uiState, onAction) }
         sectionHeader(R.string.settings_section_map)
-        item { GroupedItems(count = 1) { AreaMapRow(uiState, onAction) } }
+        item { DashMapGroup(uiState, apps, onAction, onPatchAction) }
         sectionHeader(R.string.settings_section_display)
         item { DisplayGroup(uiState, onAction) }
         sectionHeader(R.string.onboarding_permissions_title)
         item {
             // Closed on each visit: one summary row, tapped open to the per-permission switches.
             var expanded by remember { mutableStateOf(false) }
-            val rows = if (expanded) AppPermission.entries.size else 0
+            val rows = if (expanded) AppPermission.shown.size else 0
             GroupedItems(count = 1 + rows, modifier = Modifier.animateContentSize(AppMotion.spatial())) { index ->
                 if (index == 0) {
                     GroupedRow(
                         headline = stringResource(
                             R.string.settings_permissions_summary,
-                            AppPermission.entries.count { it in uiState.granted },
-                            AppPermission.entries.size,
+                            AppPermission.shown.count { it in uiState.granted },
+                            AppPermission.shown.size,
                         ),
                         leading = { Icon(Icons.Filled.Security, contentDescription = null) },
                         trailing = {
@@ -178,7 +240,7 @@ fun SettingsScreen(
                     )
                     return@GroupedItems
                 }
-                val permission = AppPermission.entries[index - 1]
+                val permission = AppPermission.shown[index - 1]
                 val granted = permission in uiState.granted
                 // A tap opens a dialog or the system screen rather than flipping anything here, so a check, not a switch.
                 PermissionRow(
@@ -211,8 +273,6 @@ fun SettingsScreen(
                 }
             }
         }
-        sectionHeader(R.string.settings_section_credits)
-        item { CreditsGroup() }
         sectionHeader(R.string.settings_section_about)
         item {
             AboutGroup(
@@ -220,6 +280,7 @@ fun SettingsScreen(
                 uiState.update,
                 onHelp = { showHelp = true },
                 onDonate = { showDonate = true },
+                onCredits = { onAction(SettingsUiAction.OpenCredits) },
                 onCheckUpdate = { onAction(SettingsUiAction.CheckUpdate) },
             )
         }
@@ -245,7 +306,8 @@ private fun BikeGroup(uiState: SettingsUiState, onAction: (SettingsUiAction) -> 
     var renaming by rememberSaveable { mutableStateOf(false) }
     val bike = uiState.bike
     val nameRow = if (bike != null) 1 else -1
-    GroupedItems(count = if (bike != null) 3 else 2) { index ->
+    val autoRow = if (bike != null) 2 else 1
+    GroupedItems(count = autoRow + 1) { index ->
         when (index) {
             0 -> GroupedRow(
                 headline = bike?.let { bikeId(it) } ?: if (uiState.bikeLoaded) stringResource(R.string.home_no_bike) else "",
@@ -278,11 +340,19 @@ private fun BikeGroup(uiState: SettingsUiState, onAction: (SettingsUiAction) -> 
     }
 }
 
-/** Help, donate, contact the author, version (tap checks for an update). */
+/** Help, donate, contact the author, credits, version (tap checks for an update). */
 @Composable
-private fun AboutGroup(version: String, update: UpdateState, onHelp: () -> Unit, onDonate: () -> Unit, onCheckUpdate: () -> Unit) {
+@Suppress("LongParameterList") // one callback per row
+private fun AboutGroup(
+    version: String,
+    update: AppUpdateState,
+    onHelp: () -> Unit,
+    onDonate: () -> Unit,
+    onCredits: () -> Unit,
+    onCheckUpdate: () -> Unit,
+) {
     val context = LocalContext.current
-    GroupedItems(count = 4) { index ->
+    GroupedItems(count = 5) { index ->
         when (index) {
             0 -> GroupedRow(
                 headline = stringResource(R.string.help),
@@ -303,33 +373,68 @@ private fun AboutGroup(version: String, update: UpdateState, onHelp: () -> Unit,
                 // m.me opens in the browser, which hands off to Messenger when installed.
                 onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, AUTHOR_CONTACT_URL.toUri())) } },
             )
-            else -> GroupedRow(
-                headline = stringResource(R.string.settings_version),
-                supporting = when (update) {
-                    UpdateState.Idle -> stringResource(R.string.settings_update_tap, version)
-                    UpdateState.Checking -> stringResource(R.string.settings_update_checking, version)
-                    UpdateState.UpToDate -> stringResource(R.string.settings_update_latest, version)
-                    UpdateState.Failed -> stringResource(R.string.settings_update_failed, version)
-                    is UpdateState.Available -> stringResource(R.string.settings_update_available, version, update.update.version)
-                },
-                leading = {
-                    Icon(if (update is UpdateState.Available) Icons.Filled.SystemUpdate else Icons.Filled.Info, contentDescription = null)
-                },
-                trailing = if (update == UpdateState.Checking) {
-                    { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp) }
-                } else {
-                    null
-                },
-                onClick = onCheckUpdate,
+            3 -> GroupedRow(
+                headline = stringResource(R.string.settings_section_credits),
+                supporting = stringResource(R.string.settings_credits_body),
+                leading = { Icon(Icons.Filled.Handshake, contentDescription = null) },
+                onClick = onCredits,
             )
+            else -> {
+                val busy = update == AppUpdateState.Checking ||
+                    update is AppUpdateState.Downloading ||
+                    update == AppUpdateState.Installing
+                GroupedRow(
+                    headline = stringResource(R.string.settings_version),
+                    supporting = updateSupporting(version, update),
+                    leading = {
+                        val hasUpdate = update is AppUpdateState.Available ||
+                            update is AppUpdateState.Downloading ||
+                            update == AppUpdateState.Installing
+                        Icon(if (hasUpdate) Icons.Filled.SystemUpdate else Icons.Filled.Info, contentDescription = null)
+                    },
+                    trailing = if (busy) {
+                        {
+                            if (update is AppUpdateState.Downloading && update.progress > 0f) {
+                                CircularProgressIndicator(
+                                    progress = { update.progress },
+                                    modifier = Modifier.size(24.dp),
+                                    strokeWidth = 3.dp,
+                                )
+                            } else {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 3.dp)
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    onClick = onCheckUpdate.takeUnless { busy },
+                )
+            }
         }
     }
 }
 
-/** What's new in [update], with Download opening the APK link (the browser downloads it, then the system installs it). */
 @Composable
-private fun UpdateDialog(update: AppUpdate, onDismiss: () -> Unit) {
-    val context = LocalContext.current
+private fun updateSupporting(version: String, update: AppUpdateState): String = when (update) {
+    AppUpdateState.Idle -> stringResource(R.string.settings_update_tap, version)
+    AppUpdateState.Checking -> stringResource(R.string.settings_update_checking, version)
+    AppUpdateState.UpToDate -> stringResource(R.string.settings_update_latest, version)
+    is AppUpdateState.Available -> stringResource(R.string.settings_update_available, version, update.update.version)
+    is AppUpdateState.Downloading ->
+        stringResource(R.string.settings_update_downloading, version, (update.progress * 100).toInt().coerceIn(0, 100))
+    AppUpdateState.Installing -> stringResource(R.string.settings_update_installing, version)
+    is AppUpdateState.Failed -> when (update.reason) {
+        AppUpdateFailure.CHECK_FAILED -> stringResource(R.string.settings_update_failed, version)
+        AppUpdateFailure.DOWNLOAD_FAILED -> stringResource(R.string.settings_update_download_failed, version)
+        AppUpdateFailure.INSTALL_CANCELLED -> stringResource(R.string.settings_update_install_cancelled, version)
+        AppUpdateFailure.SIGNATURE_CONFLICT -> stringResource(R.string.settings_update_install_conflict, version)
+        AppUpdateFailure.INSTALL_FAILED -> stringResource(R.string.settings_update_install_failed, version)
+    }
+}
+
+/** What's new in [update], with Update starting the in-app install (or opening the link in debug builds). */
+@Composable
+private fun UpdateDialog(update: AppUpdate, onInstall: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Filled.SystemUpdate, contentDescription = null) },
@@ -343,40 +448,14 @@ private fun UpdateDialog(update: AppUpdate, onDismiss: () -> Unit) {
             )
         },
         confirmButton = {
-            TextButton(onClick = {
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, update.url.toUri())) }
-                onDismiss()
-            }) { Text(stringResource(R.string.update_download)) }
+            TextButton(onClick = onInstall) { Text(stringResource(R.string.update_install)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.update_later)) } },
     )
 }
 
-/** The apps NmaxConnect is based on, each opening its store page. */
-@Composable
-private fun CreditsGroup() {
-    val context = LocalContext.current
-    GroupedItems(count = CREDITS.size) { index ->
-        val credit = CREDITS[index]
-        GroupedRow(
-            headline = credit.name,
-            supporting = stringResource(R.string.settings_credit_body, credit.author, credit.store),
-            leading = { Icon(Icons.Filled.Handshake, contentDescription = null) },
-            onClick = { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, credit.url.toUri())) } },
-        )
-    }
-}
-
 /** Messenger chat with the author. */
 private const val AUTHOR_CONTACT_URL = "https://m.me/laamwwibu"
-
-/** Apps this one is based on; names, authors and stores are proper nouns, so not translated. */
-private class Credit(val name: String, val author: String, val store: String, val url: String)
-
-private val CREDITS = listOf(
-    Credit("SDMV DashConnect", "SDMV", "Google Play", "https://play.google.com/store/apps/details?id=com.sdmv.qjnavigation"),
-    Credit("NConnect", "Phạm Minh Nam", "GitHub", "https://github.com/dmina97-cpu/nconnect-releases"),
-)
 
 /** The author's MoMo VietQR; any Vietnamese bank app scans it, or imports it from Photos after Save. */
 @Composable
@@ -453,9 +532,9 @@ private fun BikeNameDialog(bike: BondedBike, onDismiss: () -> Unit, onSave: (Str
     )
 }
 
-/** Offline map of the rider's area: save, progress, size, re-centre on tap, delete. */
+/** Offline map of the rider's area: save, progress, size, re-centre on tap, delete. Lives on the Offline maps page. */
 @Composable
-private fun AreaMapRow(uiState: SettingsUiState, onAction: (SettingsUiAction) -> Unit, modifier: Modifier = Modifier) {
+internal fun AreaMapRow(uiState: SettingsUiState, onAction: (SettingsUiAction) -> Unit, modifier: Modifier = Modifier) {
     val area = uiState.areaMap
     val context = LocalContext.current
     GroupedRow(
@@ -599,6 +678,7 @@ private fun SettingsScreenPreview() {
                 granted = setOf(AppPermission.BLUETOOTH, AppPermission.LOCATION, AppPermission.DASH_NOTIFICATIONS),
                 areaMap = AreaMap.Saved(42_000_000),
                 language = AppLanguage.SYSTEM,
+                bikeLoaded = true,
             ),
             onAction = {},
         )

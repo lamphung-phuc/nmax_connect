@@ -3,6 +3,7 @@ package com.lampp.nmaxconnect.feature.home
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,6 +19,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -30,9 +32,10 @@ import com.lampp.nmaxconnect.core.bike.BikeLinkState
 import com.lampp.nmaxconnect.core.bike.BondedBike
 import com.lampp.nmaxconnect.core.bike.hasBluetoothPermission
 import com.lampp.nmaxconnect.core.protocol.tft.DisplayModel
+import com.lampp.nmaxconnect.core.trips.RideMapSource
+import com.lampp.nmaxconnect.feature.trips.LastTripCard
+import com.lampp.nmaxconnect.feature.trips.SAMPLE_TRIPS
 import com.lampp.nmaxconnect.ui.components.AppScaffold
-import com.lampp.nmaxconnect.ui.components.GroupedItems
-import com.lampp.nmaxconnect.ui.components.GroupedRow
 import com.lampp.nmaxconnect.ui.components.HelpSection
 import com.lampp.nmaxconnect.ui.components.HelpSheet
 import com.lampp.nmaxconnect.ui.components.InfoCard
@@ -47,6 +50,7 @@ import com.lampp.nmaxconnect.ui.theme.NmaxConnectTheme
 @Composable
 fun HomeRoute(
     onChooseBike: () -> Unit,
+    onOpenTrip: (Long) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
@@ -62,18 +66,22 @@ fun HomeRoute(
                 HomeUiAction.Connect -> if (hasBluetoothPermission(context)) viewModel.onAction(action) else requestPermission()
                 HomeUiAction.RequestPermission -> requestPermission()
                 HomeUiAction.ChooseBike -> onChooseBike()
+                is HomeUiAction.OpenTrip -> onOpenTrip(action.startMs)
                 else -> viewModel.onAction(action)
             }
         },
         modifier = modifier,
+        maps = viewModel.maps,
     )
 }
 
+/** [maps] draws the last ride's map; none in previews. */
 @Composable
 fun HomeScreen(
     uiState: HomeUiState,
     onAction: (HomeUiAction) -> Unit,
     modifier: Modifier = Modifier,
+    maps: RideMapSource? = null,
 ) {
     var showHelp by rememberSaveable { mutableStateOf(false) }
     if (showHelp) HelpSheet(listOf(HelpSection(null, homeHelpTopics)), onDismiss = { showHelp = false })
@@ -100,14 +108,10 @@ fun HomeScreen(
                 )
             }
         }
-        sectionHeader(R.string.vehicle_links)
-        item(key = "links") {
-            GroupedItems(count = 2, modifier = Modifier.animateItem()) { index ->
-                if (index == 0) {
-                    GroupedRow(stringResource(R.string.vehicle_link_dash), trailing = { LinkStatusChip(uiState.link) })
-                } else {
-                    GroupedRow(stringResource(R.string.vehicle_link_ccu), trailing = { LinkStatusChip(uiState.ccuLink) })
-                }
+        uiState.lastTrip?.let { trip ->
+            sectionHeader(R.string.home_last_trip)
+            item(key = "lastTrip") {
+                LastTripCard(trip, onClick = { onAction(HomeUiAction.OpenTrip(trip.startMs)) }, Modifier.animateItem(), maps)
             }
         }
     }
@@ -121,8 +125,6 @@ private fun LinkCard(uiState: HomeUiState, onAction: (HomeUiAction) -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
     ) {
         Column(modifier = Modifier.animateContentSize(AppMotion.spatial()).padding(16.dp)) {
-            LinkStatusChip(uiState.link)
-            Spacer(Modifier.height(12.dp))
             Text(
                 text = uiState.bike?.let { bikeLabel(it) } ?: stringResource(R.string.home_no_bike),
                 style = MaterialTheme.typography.headlineSmall,
@@ -131,7 +133,10 @@ private fun LinkCard(uiState: HomeUiState, onAction: (HomeUiAction) -> Unit) {
             uiState.bike?.takeIf { it.nickname != null }?.let {
                 Text(bikeId(it), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(12.dp))
+            LinkLine(stringResource(R.string.vehicle_link_dash)) { LinkStatusChip(uiState.link) }
+            LinkLine(stringResource(R.string.vehicle_link_ccu)) { LinkStatusChip(uiState.ccuLink) }
+            Spacer(Modifier.height(12.dp))
             val buttonModifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             val action = when {
                 uiState.bike == null -> HomeUiAction.ChooseBike
@@ -155,6 +160,19 @@ private fun LinkCard(uiState: HomeUiState, onAction: (HomeUiAction) -> Unit) {
     }
 }
 
+@Composable
+private fun LinkLine(label: String, chip: @Composable () -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        chip()
+    }
+}
+
 @PreviewLightDark
 @Composable
 private fun HomeConnectedPreview() {
@@ -164,6 +182,7 @@ private fun HomeConnectedPreview() {
                 bike = BondedBike("NMAX 155", "00:11:22:33:44:55"),
                 loaded = true,
                 link = BikeLinkState.Ready(DisplayModel.IMWW23, streaming = true),
+                lastTrip = SAMPLE_TRIPS[0],
             ),
             onAction = {},
         )

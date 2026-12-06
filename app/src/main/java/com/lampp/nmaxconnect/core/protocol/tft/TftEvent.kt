@@ -29,7 +29,9 @@ sealed interface TftEvent {
         val display: DisplayModel get() = DisplayModel.fromPartNumber(partNumber)
     }
 
-    class Unknown(val service: Int, val payload: ByteArray) : TftEvent
+    class Unknown(val service: Int, val payload: ByteArray) : TftEvent {
+        override fun toString() = "Unknown(service=$service, payload=${payload.joinToString(" ") { "%02x".format(it) }})"
+    }
     data class Malformed(val service: Int, val reason: String) : TftEvent
 
     companion object {

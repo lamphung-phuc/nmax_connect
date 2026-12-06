@@ -62,6 +62,13 @@ class NaviLiteProtocolTest {
         assertArrayEquals(byteArrayOf(3, -1, -1, 1, 2, 3), packet.payload)
     }
 
+    @Test fun throughputTimeoutIsAValueMessage() {
+        val packet = NaviLiteDecoder().feed(TftMessages.throughputTimeout(3)).single()
+        assertEquals(TftService.BT_THROUGHPUT_TIMEOUT, packet.service)
+        assertEquals(PayloadType.VALUE, packet.payloadType)
+        assertArrayEquals(byteArrayOf(3, 0), packet.payload)
+    }
+
     @Test fun secDataIsXorDecodedAndPicksDisplayModel() {
         val clear = "006-B4920\u0000\u0000\u0000".toByteArray() + byteArrayOf(9, 8, 7, 6)
         val raw = ByteArray(clear.size) { (clear[it].toInt() xor 0x0A).toByte() }
@@ -102,5 +109,13 @@ class NaviLiteProtocolTest {
     @Test fun dashAsciiStripsVietnameseDiacritics() {
         assertEquals("Duong Tran Phu - Q5", String(NaviLite.dashAscii("Đường  Trần Phú · Q5")))
         assertEquals(64, NaviLite.dashAscii("x".repeat(100), NaviLite.MAX_ROAD_NAME).size)
+    }
+
+    @Test fun dashUtf8KeepsDiacriticsAndCutsOnWholeCharacters() {
+        assertEquals("Đường Trần Phú · Q5", String(NaviLite.dashUtf8("Đường  Trần Phú · Q5\n"), Charsets.UTF_8))
+        val cut = NaviLite.dashUtf8("ư".repeat(40), NaviLite.MAX_ROAD_NAME) // 2 bytes each
+        assertEquals(64, cut.size)
+        assertEquals("ư".repeat(32), String(cut, Charsets.UTF_8))
+        assertEquals(63, NaviLite.dashUtf8("a" + "ư".repeat(40), NaviLite.MAX_ROAD_NAME).size)
     }
 }

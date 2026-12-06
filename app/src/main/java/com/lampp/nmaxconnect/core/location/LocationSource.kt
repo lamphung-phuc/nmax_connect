@@ -28,10 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 
 @Serializable
-data class GeoPoint(val lat: Double, val lng: Double) {
-    /** VietMap REST format: `lat,lng`. */
-    fun toQuery() = "$lat,$lng"
-}
+data class GeoPoint(val lat: Double, val lng: Double)
 
 interface LocationSource {
     /**
@@ -66,7 +63,7 @@ class AndroidLocationSource @Inject constructor(
         val cached = lm.getProviders(true)
             .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
             .maxByOrNull { it.time }
-        // Without a cached fix VietMap gets no `focus`: results aren't ranked by proximity and distance is 0.
+        // Without a cached fix search has no focus point: results aren't ranked by proximity and distance is 0.
         val fix = cached ?: freshFix(lm)
         return fix?.let { GeoPoint(it.latitude, it.longitude) }
     }

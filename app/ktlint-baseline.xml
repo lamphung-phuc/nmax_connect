@@ -1,189 +1,1682 @@
 <?xml version="1.0" encoding="utf-8"?>
 <baseline version="1.0">
-    <file name="build.gradle.kts">
-        <error line="104" column="1" source="standard:final-newline" />
-    </file>
-    <file name="src/androidTest/java/com/lampp/nmaxconnect/ExampleInstrumentedTest.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="9" column="1" source="standard:no-wildcard-imports" />
-        <error line="24" column="1" source="standard:final-newline" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/bike/BikeLinkService.kt">
-        <error line="59" column="37" source="standard:annotation" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/bike/ccu/CcuConnector.kt">
-        <error line="127" column="141" source="standard:max-line-length" />
-        <error line="244" column="140" source="standard:max-line-length" />
-        <error line="248" column="141" source="standard:max-line-length" />
-    </file>
     <file name="src/main/java/com/lampp/nmaxconnect/core/bike/ccu/CcuSession.kt">
         <error line="205" column="141" source="standard:max-line-length" />
     </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/bike/ccu/DashCalls.kt">
-        <error line="113" column="1" source="standard:spacing-between-declarations-with-annotations" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/bike/ccu/DashMusic.kt">
-        <error line="94" column="141" source="standard:max-line-length" />
-        <error line="116" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/bike/ccu/DashNotificationListener.kt">
-        <error line="27" column="26" source="standard:annotation" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/di/DispatcherModule.kt">
-        <error line="59" column="66" source="standard:trailing-comma-on-declaration-site" />
-        <error line="61" column="1" source="standard:final-newline" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/location/LocationSource.kt">
-        <error line="99" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/map/DashHud.kt">
-        <error line="187" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/map/DashStreamer.kt">
-        <error line="117" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/map/VietMapDashRenderer.kt">
-        <error line="68" column="1" source="standard:spacing-between-declarations-with-annotations" />
-        <error line="69" column="1" source="standard:spacing-between-declarations-with-annotations" />
-        <error line="70" column="1" source="standard:spacing-between-declarations-with-annotations" />
-        <error line="71" column="1" source="standard:spacing-between-declarations-with-annotations" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/navigation/NavigationRepository.kt">
-        <error line="27" column="5" source="standard:spacing-between-declarations-with-comments" />
-        <error line="29" column="5" source="standard:spacing-between-declarations-with-comments" />
-        <error line="30" column="141" source="standard:max-line-length" />
-        <error line="43" column="5" source="standard:spacing-between-declarations-with-comments" />
-    </file>
     <file name="src/main/java/com/lampp/nmaxconnect/core/protocol/ccu/CcuEvent.kt">
         <error line="33" column="141" source="standard:max-line-length" />
-        <error line="98" column="141" source="standard:max-line-length" />
-        <error line="106" column="141" source="standard:max-line-length" />
+        <error line="100" column="141" source="standard:max-line-length" />
+        <error line="108" column="141" source="standard:max-line-length" />
     </file>
     <file name="src/main/java/com/lampp/nmaxconnect/core/protocol/ccu/CcuMessages.kt">
         <error line="123" column="141" source="standard:max-line-length" />
         <error line="136" column="141" source="standard:max-line-length" />
-        <error line="217" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/core/protocol/tft/TftEvent.kt">
-        <error line="111" column="22" source="standard:trailing-comma-on-declaration-site" />
+        <error line="215" column="141" source="standard:max-line-length" />
     </file>
     <file name="src/main/java/com/lampp/nmaxconnect/core/weather/OpenMeteo.kt">
         <error line="57" column="141" source="standard:max-line-length" />
         <error line="102" column="141" source="standard:max-line-length" />
         <error line="108" column="141" source="standard:max-line-length" />
     </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/debug/DebugLinkScreen.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/navigate/GuidanceCards.kt">
-        <error line="82" column="141" source="standard:max-line-length" />
-        <error line="140" column="141" source="standard:max-line-length" />
-        <error line="142" column="141" source="standard:max-line-length" />
-        <error line="184" column="88" source="standard:wrapping" />
-        <error line="184" column="141" source="standard:max-line-length" />
-        <error line="278" column="141" source="standard:max-line-length" />
-        <error line="289" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/navigate/NavigateMap.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="128" column="141" source="standard:max-line-length" />
-        <error line="173" column="141" source="standard:max-line-length" />
-        <error line="191" column="141" source="standard:max-line-length" />
-        <error line="342" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/navigate/NavigateScreen.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="139" column="141" source="standard:max-line-length" />
-        <error line="152" column="141" source="standard:max-line-length" />
-        <error line="154" column="141" source="standard:max-line-length" />
-        <error line="268" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/navigate/NavigateViewModel.kt">
-        <error line="94" column="5" source="standard:spacing-between-declarations-with-comments" />
-        <error line="145" column="141" source="standard:max-line-length" />
-        <error line="265" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/navigate/SearchView.kt">
-        <error line="215" column="141" source="standard:max-line-length" />
-        <error line="233" column="141" source="standard:max-line-length" />
-        <error line="278" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/onboarding/OnboardingScreen.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="148" column="141" source="standard:max-line-length" />
-        <error line="251" column="141" source="standard:max-line-length" />
-        <error line="251" column="168" source="standard:wrapping" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/settings/SettingsScreen.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="187" column="39" source="standard:wrapping" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/vehicle/DashStreamSection.kt">
-        <error line="139" column="1" source="standard:no-consecutive-blank-lines" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/feature/vehicle/VehicleScreen.kt">
-        <error line="68" column="141" source="standard:max-line-length" />
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/MapApplication.kt">
+        <error line="30" column="141" source="standard:max-line-length" />
+        <error line="39" column="5" source="standard:kdoc" />
         <error line="99" column="141" source="standard:max-line-length" />
+        <error line="100" column="141" source="standard:max-line-length" />
+        <error line="102" column="141" source="standard:max-line-length" />
+        <error line="120" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/MapHost.kt">
+        <error line="16" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/MapDataSource.kt">
+        <error line="19" column="5" source="standard:kdoc" />
+        <error line="27" column="141" source="standard:max-line-length" />
+        <error line="29" column="5" source="standard:kdoc" />
+        <error line="34" column="141" source="standard:max-line-length" />
+        <error line="36" column="140" source="standard:max-line-length" />
+        <error line="47" column="141" source="standard:max-line-length" />
+        <error line="49" column="5" source="standard:kdoc" />
+        <error line="74" column="141" source="standard:max-line-length" />
+        <error line="89" column="5" source="standard:kdoc" />
+        <error line="93" column="141" source="standard:max-line-length" />
+        <error line="95" column="140" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/MapLinkParser.kt">
+        <error line="100" column="141" source="standard:max-line-length" />
+        <error line="123" column="141" source="standard:max-line-length" />
+        <error line="197" column="141" source="standard:max-line-length" />
+        <error line="246" column="141" source="standard:max-line-length" />
+        <error line="260" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/MotorbikeReroute.kt">
+        <error line="42" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/ObfRouteEngine.kt">
+        <error line="77" column="141" source="standard:max-line-length" />
+        <error line="113" column="140" source="standard:max-line-length" />
+        <error line="172" column="141" source="standard:max-line-length" />
+        <error line="176" column="141" source="standard:max-line-length" />
+        <error line="184" column="141" source="standard:max-line-length" />
+        <error line="190" column="141" source="standard:max-line-length" />
+        <error line="197" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/OfflineAddressStore.kt">
+        <error line="117" column="5" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/OfflinePoiStore.kt">
+        <error line="89" column="141" source="standard:max-line-length" />
+        <error line="102" column="5" source="standard:kdoc" />
+        <error line="149" column="141" source="standard:max-line-length" />
+        <error line="168" column="141" source="standard:max-line-length" />
+        <error line="246" column="9" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/OverpassTrafficSignals.kt">
+        <error line="10" column="1" source="standard:kdoc" />
+        <error line="18" column="1" source="standard:kdoc" />
+        <error line="51" column="5" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/PaintedRoads.kt">
+        <error line="80" column="22" source="standard:mixed-condition-operators" />
+        <error line="98" column="141" source="standard:max-line-length" />
+        <error line="220" column="141" source="standard:max-line-length" />
+        <error line="232" column="141" source="standard:max-line-length" />
+        <error line="256" column="140" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/PhotonGeocoder.kt">
+        <error line="24" column="5" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/PlaceCache.kt">
+        <error line="59" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/PlaceListStore.kt">
+        <error line="201" column="5" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/ReviewWords.kt">
+        <error line="50" column="141" source="standard:max-line-length" />
+        <error line="53" column="141" source="standard:max-line-length" />
+        <error line="57" column="141" source="standard:max-line-length" />
+        <error line="60" column="141" source="standard:max-line-length" />
+        <error line="63" column="141" source="standard:max-line-length" />
+        <error line="67" column="141" source="standard:max-line-length" />
+        <error line="70" column="141" source="standard:max-line-length" />
+        <error line="74" column="141" source="standard:max-line-length" />
+        <error line="77" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/RouteGeometry.kt">
+        <error line="377" column="141" source="standard:max-line-length" />
+        <error line="653" column="141" source="standard:max-line-length" />
+        <error line="1034" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/SavedPlaceStore.kt">
+        <error line="133" column="5" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/TakeoutCsv.kt">
+        <error line="88" column="141" source="standard:max-line-length" />
+        <error line="89" column="141" source="standard:max-line-length" />
+        <error line="125" column="141" source="standard:max-line-length" />
+        <error line="133" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/ValhallaRouter.kt">
+        <error line="54" column="141" source="standard:max-line-length" />
+        <error line="205" column="141" source="standard:max-line-length" />
+        <error line="256" column="141" source="standard:max-line-length" />
+        <error line="264" column="141" source="standard:max-line-length" />
+        <error line="282" column="141" source="standard:max-line-length" />
+        <error line="397" column="141" source="standard:max-line-length" />
+        <error line="426" column="141" source="standard:max-line-length" />
+        <error line="457" column="141" source="standard:max-line-length" />
+        <error line="580" column="141" source="standard:max-line-length" />
+        <error line="590" column="141" source="standard:max-line-length" />
+        <error line="651" column="141" source="standard:max-line-length" />
+        <error line="665" column="141" source="standard:max-line-length" />
+        <error line="728" column="141" source="standard:max-line-length" />
+        <error line="731" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/google/DirectionsPb.kt">
+        <error line="57" column="141" source="standard:max-line-length" />
+        <error line="65" column="5" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/google/GoogleMapsDataSource.kt">
+        <error line="58" column="1" source="standard:kdoc" />
+        <error line="127" column="1" source="standard:kdoc" />
+        <error line="160" column="5" source="standard:kdoc" />
+        <error line="173" column="17" source="standard:property-naming" />
+        <error line="176" column="17" source="standard:property-naming" />
+        <error line="177" column="17" source="standard:property-naming" />
+        <error line="186" column="141" source="standard:max-line-length" />
+        <error line="187" column="141" source="standard:max-line-length" />
+        <error line="212" column="141" source="standard:max-line-length" />
+        <error line="229" column="141" source="standard:max-line-length" />
+        <error line="265" column="141" source="standard:max-line-length" />
+        <error line="284" column="141" source="standard:max-line-length" />
+        <error line="288" column="141" source="standard:max-line-length" />
+        <error line="310" column="141" source="standard:max-line-length" />
+        <error line="314" column="140" source="standard:max-line-length" />
+        <error line="358" column="141" source="standard:max-line-length" />
+        <error line="365" column="141" source="standard:max-line-length" />
+        <error line="571" column="140" source="standard:max-line-length" />
+        <error line="589" column="141" source="standard:max-line-length" />
+        <error line="593" column="140" source="standard:max-line-length" />
+        <error line="603" column="141" source="standard:max-line-length" />
+        <error line="607" column="140" source="standard:max-line-length" />
+        <error line="627" column="141" source="standard:max-line-length" />
+        <error line="663" column="141" source="standard:max-line-length" />
+        <error line="670" column="141" source="standard:max-line-length" />
+        <error line="684" column="141" source="standard:max-line-length" />
+        <error line="686" column="141" source="standard:max-line-length" />
+        <error line="693" column="141" source="standard:max-line-length" />
+        <error line="737" column="141" source="standard:max-line-length" />
+        <error line="790" column="141" source="standard:max-line-length" />
+        <error line="816" column="141" source="standard:max-line-length" />
+        <error line="821" column="141" source="standard:max-line-length" />
+        <error line="828" column="141" source="standard:max-line-length" />
+        <error line="833" column="141" source="standard:max-line-length" />
+        <error line="850" column="141" source="standard:max-line-length" />
+        <error line="925" column="141" source="standard:max-line-length" />
+        <error line="946" column="141" source="standard:max-line-length" />
+        <error line="998" column="141" source="standard:max-line-length" />
+        <error line="1029" column="141" source="standard:max-line-length" />
+        <error line="1044" column="141" source="standard:max-line-length" />
+        <error line="1094" column="141" source="standard:max-line-length" />
+        <error line="1131" column="141" source="standard:max-line-length" />
+        <error line="1175" column="141" source="standard:max-line-length" />
+        <error line="1188" column="141" source="standard:max-line-length" />
+        <error line="1192" column="141" source="standard:max-line-length" />
+        <error line="1197" column="141" source="standard:max-line-length" />
+        <error line="1199" column="141" source="standard:max-line-length" />
+        <error line="1202" column="141" source="standard:max-line-length" />
+        <error line="1212" column="141" source="standard:max-line-length" />
+        <error line="1232" column="141" source="standard:max-line-length" />
+        <error line="1235" column="141" source="standard:max-line-length" />
+        <error line="1250" column="141" source="standard:max-line-length" />
+        <error line="1253" column="141" source="standard:max-line-length" />
+        <error line="1275" column="141" source="standard:max-line-length" />
+        <error line="1279" column="141" source="standard:max-line-length" />
+        <error line="1281" column="141" source="standard:max-line-length" />
+        <error line="1291" column="141" source="standard:max-line-length" />
+        <error line="1295" column="141" source="standard:max-line-length" />
+        <error line="1304" column="141" source="standard:max-line-length" />
+        <error line="1354" column="141" source="standard:max-line-length" />
+        <error line="1355" column="141" source="standard:max-line-length" />
+        <error line="1368" column="141" source="standard:max-line-length" />
+        <error line="1460" column="141" source="standard:max-line-length" />
+        <error line="1461" column="141" source="standard:max-line-length" />
+        <error line="1462" column="141" source="standard:max-line-length" />
+        <error line="1464" column="141" source="standard:max-line-length" />
+        <error line="1473" column="141" source="standard:max-line-length" />
+        <error line="1475" column="141" source="standard:max-line-length" />
+        <error line="1541" column="141" source="standard:max-line-length" />
+        <error line="1548" column="141" source="standard:max-line-length" />
+        <error line="1551" column="141" source="standard:max-line-length" />
+        <error line="1559" column="141" source="standard:max-line-length" />
+        <error line="1578" column="141" source="standard:max-line-length" />
+        <error line="1588" column="141" source="standard:max-line-length" />
+        <error line="1594" column="5" source="standard:kdoc" />
+        <error line="1602" column="141" source="standard:max-line-length" />
+        <error line="1622" column="141" source="standard:max-line-length" />
+        <error line="1637" column="141" source="standard:max-line-length" />
+        <error line="1644" column="141" source="standard:max-line-length" />
+        <error line="1722" column="141" source="standard:max-line-length" />
+        <error line="1764" column="141" source="standard:max-line-length" />
+        <error line="1780" column="141" source="standard:max-line-length" />
+        <error line="1805" column="141" source="standard:max-line-length" />
+        <error line="1815" column="141" source="standard:max-line-length" />
+        <error line="1820" column="140" source="standard:max-line-length" />
+        <error line="1862" column="141" source="standard:max-line-length" />
+        <error line="1878" column="141" source="standard:max-line-length" />
+        <error line="1947" column="141" source="standard:max-line-length" />
+        <error line="1955" column="141" source="standard:max-line-length" />
+        <error line="1977" column="141" source="standard:max-line-length" />
+        <error line="2101" column="9" source="standard:kdoc" />
+        <error line="2113" column="9" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/google/SuggestParser.kt">
+        <error line="38" column="141" source="standard:max-line-length" />
+        <error line="39" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/google/parse/DirectionsParser.kt">
+        <error line="72" column="13" source="standard:property-naming" />
+        <error line="111" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/google/parse/PhotosParser.kt">
+        <error line="9" column="1" source="standard:kdoc" />
+        <error line="51" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/google/parse/SearchParser.kt">
+        <error line="67" column="141" source="standard:max-line-length" />
+        <error line="316" column="141" source="standard:max-line-length" />
+        <error line="427" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/naming/HybridRoute.kt">
         <error line="141" column="141" source="standard:max-line-length" />
+        <error line="335" column="141" source="standard:max-line-length" />
+        <error line="343" column="141" source="standard:max-line-length" />
+        <error line="352" column="141" source="standard:max-line-length" />
+        <error line="386" column="141" source="standard:max-line-length" />
     </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/ui/components/Permissions.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="78" column="141" source="standard:max-line-length" />
-        <error line="122" column="141" source="standard:max-line-length" />
-        <error line="128" column="141" source="standard:max-line-length" />
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/naming/LineNamer.kt">
+        <error line="39" column="18" source="standard:property-naming" />
+        <error line="40" column="18" source="standard:property-naming" />
+        <error line="43" column="18" source="standard:property-naming" />
+        <error line="48" column="18" source="standard:property-naming" />
+        <error line="56" column="5" source="standard:kdoc" />
+        <error line="94" column="24" source="standard:mixed-condition-operators" />
+        <error line="148" column="141" source="standard:max-line-length" />
+        <error line="149" column="141" source="standard:max-line-length" />
+        <error line="163" column="141" source="standard:max-line-length" />
+        <error line="174" column="141" source="standard:max-line-length" />
+        <error line="181" column="141" source="standard:max-line-length" />
+        <error line="184" column="141" source="standard:max-line-length" />
     </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/ui/navigation/NmaxApp.kt">
-        <error line="69" column="140" source="standard:max-line-length" />
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/naming/RoadCenter.kt">
+        <error line="71" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/transit/TransitLineCache.kt">
+        <error line="101" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/data/transit/Transitous.kt">
+        <error line="57" column="141" source="standard:max-line-length" />
+        <error line="76" column="141" source="standard:max-line-length" />
+        <error line="95" column="141" source="standard:max-line-length" />
+        <error line="137" column="141" source="standard:max-line-length" />
+        <error line="159" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/i18n/NavStrings.kt">
+        <error line="206" column="140" source="standard:max-line-length" />
+        <error line="298" column="141" source="standard:max-line-length" />
+        <error line="377" column="141" source="standard:max-line-length" />
+        <error line="476" column="141" source="standard:max-line-length" />
+        <error line="485" column="141" source="standard:max-line-length" />
+        <error line="616" column="141" source="standard:max-line-length" />
+        <error line="677" column="141" source="standard:max-line-length" />
+        <error line="731" column="141" source="standard:max-line-length" />
+        <error line="842" column="141" source="standard:max-line-length" />
+        <error line="948" column="141" source="standard:max-line-length" />
+        <error line="1078" column="141" source="standard:max-line-length" />
+        <error line="1114" column="140" source="standard:max-line-length" />
+        <error line="1191" column="141" source="standard:max-line-length" />
+        <error line="1377" column="141" source="standard:max-line-length" />
+        <error line="1404" column="140" source="standard:max-line-length" />
+        <error line="1524" column="141" source="standard:max-line-length" />
+        <error line="1638" column="141" source="standard:max-line-length" />
+        <error line="2121" column="141" source="standard:max-line-length" />
+        <error line="2191" column="1" source="standard:kdoc" />
+        <error line="2238" column="141" source="standard:max-line-length" />
+        <error line="2244" column="141" source="standard:max-line-length" />
+        <error line="2246" column="141" source="standard:max-line-length" />
+        <error line="2283" column="141" source="standard:max-line-length" />
+        <error line="2309" column="140" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/model/Place.kt">
+        <error line="154" column="1" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/model/PlaceList.kt">
+        <error line="68" column="1" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/model/Route.kt">
+        <error line="35" column="141" source="standard:max-line-length" />
+        <error line="161" column="1" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/nav/NavEngine.kt">
+        <error line="45" column="5" source="standard:kdoc" />
+        <error line="282" column="141" source="standard:max-line-length" />
+        <error line="491" column="141" source="standard:max-line-length" />
+        <error line="532" column="141" source="standard:max-line-length" />
+        <error line="562" column="141" source="standard:max-line-length" />
+        <error line="591" column="141" source="standard:max-line-length" />
+        <error line="617" column="141" source="standard:max-line-length" />
+        <error line="721" column="141" source="standard:max-line-length" />
+        <error line="811" column="141" source="standard:max-line-length" />
+        <error line="819" column="5" source="standard:kdoc" />
+        <error line="839" column="141" source="standard:max-line-length" />
+        <error line="984" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/nav/NavSession.kt">
+        <error line="25" column="1" source="standard:kdoc" />
+        <error line="144" column="141" source="standard:max-line-length" />
+        <error line="207" column="5" source="standard:kdoc" />
+        <error line="347" column="5" source="standard:kdoc" />
+        <error line="362" column="141" source="standard:max-line-length" />
+        <error line="415" column="141" source="standard:max-line-length" />
+        <error line="457" column="140" source="standard:max-line-length" />
+        <error line="490" column="141" source="standard:max-line-length" />
+        <error line="497" column="141" source="standard:max-line-length" />
+        <error line="537" column="141" source="standard:max-line-length" />
+        <error line="578" column="141" source="standard:max-line-length" />
+        <error line="694" column="141" source="standard:max-line-length" />
+        <error line="861" column="141" source="standard:max-line-length" />
+        <error line="975" column="5" source="standard:kdoc" />
+        <error line="1052" column="141" source="standard:max-line-length" />
+        <error line="1201" column="140" source="standard:max-line-length" />
+        <error line="1227" column="141" source="standard:max-line-length" />
+        <error line="1260" column="141" source="standard:max-line-length" />
+        <error line="1265" column="141" source="standard:max-line-length" />
+        <error line="1358" column="141" source="standard:max-line-length" />
+        <error line="1365" column="141" source="standard:max-line-length" />
+        <error line="1368" column="141" source="standard:max-line-length" />
+        <error line="1379" column="141" source="standard:max-line-length" />
+        <error line="1521" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/nav/ParkingLotTurn.kt">
+        <error line="62" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/nav/RouteRef.kt">
+        <error line="196" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/net/GoogleTransport.kt">
+        <error line="6" column="1" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/net/GoogleUsage.kt">
+        <error line="58" column="13" source="standard:mixed-condition-operators" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/search/QueryIntent.kt">
+        <error line="64" column="141" source="standard:max-line-length" />
+        <error line="67" column="141" source="standard:max-line-length" />
+        <error line="69" column="141" source="standard:max-line-length" />
+        <error line="74" column="141" source="standard:max-line-length" />
+        <error line="77" column="141" source="standard:max-line-length" />
+        <error line="79" column="141" source="standard:max-line-length" />
+        <error line="80" column="141" source="standard:max-line-length" />
+        <error line="81" column="141" source="standard:max-line-length" />
+        <error line="82" column="141" source="standard:max-line-length" />
+        <error line="87" column="141" source="standard:max-line-length" />
+        <error line="90" column="141" source="standard:max-line-length" />
+        <error line="93" column="141" source="standard:max-line-length" />
+        <error line="95" column="141" source="standard:max-line-length" />
+        <error line="100" column="141" source="standard:max-line-length" />
+        <error line="103" column="141" source="standard:max-line-length" />
+        <error line="106" column="141" source="standard:max-line-length" />
+        <error line="107" column="141" source="standard:max-line-length" />
+        <error line="108" column="141" source="standard:max-line-length" />
+        <error line="112" column="141" source="standard:max-line-length" />
+        <error line="116" column="141" source="standard:max-line-length" />
+        <error line="119" column="141" source="standard:max-line-length" />
+        <error line="120" column="141" source="standard:max-line-length" />
+        <error line="121" column="141" source="standard:max-line-length" />
+        <error line="129" column="141" source="standard:max-line-length" />
+        <error line="131" column="141" source="standard:max-line-length" />
         <error line="132" column="141" source="standard:max-line-length" />
         <error line="133" column="141" source="standard:max-line-length" />
-        <error line="134" column="35" source="standard:wrapping" />
         <error line="134" column="141" source="standard:max-line-length" />
-        <error line="135" column="34" source="standard:wrapping" />
-        <error line="135" column="141" source="standard:max-line-length" />
+        <error line="139" column="141" source="standard:max-line-length" />
+        <error line="142" column="141" source="standard:max-line-length" />
+        <error line="145" column="141" source="standard:max-line-length" />
+        <error line="147" column="141" source="standard:max-line-length" />
+        <error line="156" column="141" source="standard:max-line-length" />
+        <error line="159" column="141" source="standard:max-line-length" />
+        <error line="160" column="141" source="standard:max-line-length" />
+        <error line="161" column="141" source="standard:max-line-length" />
+        <error line="167" column="141" source="standard:max-line-length" />
+        <error line="170" column="141" source="standard:max-line-length" />
+        <error line="173" column="141" source="standard:max-line-length" />
+        <error line="175" column="141" source="standard:max-line-length" />
+        <error line="181" column="141" source="standard:max-line-length" />
+        <error line="184" column="141" source="standard:max-line-length" />
+        <error line="187" column="141" source="standard:max-line-length" />
+        <error line="189" column="141" source="standard:max-line-length" />
+        <error line="195" column="141" source="standard:max-line-length" />
+        <error line="198" column="141" source="standard:max-line-length" />
+        <error line="201" column="141" source="standard:max-line-length" />
+        <error line="203" column="141" source="standard:max-line-length" />
+        <error line="211" column="141" source="standard:max-line-length" />
+        <error line="213" column="141" source="standard:max-line-length" />
+        <error line="214" column="141" source="standard:max-line-length" />
+        <error line="215" column="141" source="standard:max-line-length" />
+        <error line="216" column="141" source="standard:max-line-length" />
+        <error line="224" column="141" source="standard:max-line-length" />
+        <error line="227" column="141" source="standard:max-line-length" />
+        <error line="228" column="141" source="standard:max-line-length" />
+        <error line="229" column="141" source="standard:max-line-length" />
+        <error line="234" column="141" source="standard:max-line-length" />
+        <error line="237" column="141" source="standard:max-line-length" />
+        <error line="240" column="141" source="standard:max-line-length" />
+        <error line="241" column="141" source="standard:max-line-length" />
+        <error line="242" column="141" source="standard:max-line-length" />
+        <error line="250" column="141" source="standard:max-line-length" />
+        <error line="253" column="141" source="standard:max-line-length" />
+        <error line="255" column="141" source="standard:max-line-length" />
+        <error line="266" column="141" source="standard:max-line-length" />
+        <error line="267" column="141" source="standard:max-line-length" />
+        <error line="270" column="141" source="standard:max-line-length" />
+        <error line="277" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/util/NameScript.kt">
+        <error line="17" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/util/PlaceNames.kt">
+        <error line="84" column="141" source="standard:max-line-length" />
+        <error line="85" column="141" source="standard:max-line-length" />
+        <error line="140" column="141" source="standard:max-line-length" />
+        <error line="144" column="141" source="standard:max-line-length" />
+        <error line="154" column="141" source="standard:max-line-length" />
+        <error line="158" column="141" source="standard:max-line-length" />
+        <error line="170" column="141" source="standard:max-line-length" />
+        <error line="184" column="141" source="standard:max-line-length" />
+        <error line="311" column="5" source="standard:kdoc" />
+        <error line="384" column="141" source="standard:max-line-length" />
+        <error line="557" column="141" source="standard:max-line-length" />
+        <error line="576" column="141" source="standard:max-line-length" />
+        <error line="623" column="5" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/core/voice/VoiceGuide.kt">
+        <error line="266" column="141" source="standard:max-line-length" />
+        <error line="344" column="5" source="standard:kdoc" />
+        <error line="366" column="17" source="standard:property-naming" />
+        <error line="453" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/data/RoadFeatures.kt">
+        <error line="41" column="140" source="standard:max-line-length" />
+        <error line="93" column="141" source="standard:max-line-length" />
+        <error line="103" column="141" source="standard:max-line-length" />
+        <error line="110" column="141" source="standard:max-line-length" />
+        <error line="117" column="141" source="standard:max-line-length" />
+        <error line="136" column="141" source="standard:max-line-length" />
+        <error line="273" column="141" source="standard:max-line-length" />
+        <error line="307" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/data/TransitStopCache.kt">
+        <error line="26" column="140" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/diag/SettingsDump.kt">
+        <error line="13" column="141" source="standard:max-line-length" />
+        <error line="18" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/net/CronetTransport.kt">
+        <error line="124" column="141" source="standard:max-line-length" />
+        <error line="169" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/offline/CellStore.kt">
+        <error line="43" column="140" source="standard:max-line-length" />
+        <error line="185" column="141" source="standard:max-line-length" />
+        <error line="188" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/offline/GlyphPackStore.kt">
+        <error line="87" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/offline/LocalBasemapTiles.kt">
+        <error line="45" column="141" source="standard:max-line-length" />
+        <error line="74" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/offline/PlacesTileStore.kt">
+        <error line="166" column="5" source="standard:kdoc" />
+        <error line="246" column="140" source="standard:max-line-length" />
+        <error line="313" column="5" source="standard:kdoc" />
+        <error line="367" column="5" source="standard:kdoc" />
+        <error line="456" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/offline/PmtilesPatch.kt">
+        <error line="218" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/offline/PmtilesReader.kt">
+        <error line="164" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/offline/PoiPackStore.kt">
+        <error line="254" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/offline/RegionCatalog.kt">
+        <error line="63" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/offline/StreamedPmtiles.kt">
+        <error line="64" column="141" source="standard:max-line-length" />
+        <error line="79" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/service/NavigationService.kt">
+        <error line="203" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/AppLocale.kt">
+        <error line="39" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/BuildingOverlay.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/DpadFocus.kt">
+        <error line="40" column="1" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/NavChrome.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/OfflineUpdates.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/PlaceContent.kt">
+        <error line="6" column="1" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/RatingStars.kt">
+        <error line="24" column="1" source="standard:kdoc" />
+        <error line="41" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/TripShortcut.kt">
+        <error line="48" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/icons/Sym.kt">
+        <error line="14" column="141" source="standard:max-line-length" />
+        <error line="17" column="141" source="standard:max-line-length" />
+        <error line="20" column="141" source="standard:max-line-length" />
+        <error line="23" column="141" source="standard:max-line-length" />
+        <error line="26" column="141" source="standard:max-line-length" />
+        <error line="29" column="141" source="standard:max-line-length" />
+        <error line="32" column="141" source="standard:max-line-length" />
+        <error line="35" column="141" source="standard:max-line-length" />
+        <error line="38" column="141" source="standard:max-line-length" />
+        <error line="41" column="141" source="standard:max-line-length" />
+        <error line="44" column="141" source="standard:max-line-length" />
+        <error line="47" column="141" source="standard:max-line-length" />
+        <error line="50" column="141" source="standard:max-line-length" />
+        <error line="53" column="141" source="standard:max-line-length" />
+        <error line="56" column="141" source="standard:max-line-length" />
+        <error line="59" column="141" source="standard:max-line-length" />
+        <error line="62" column="141" source="standard:max-line-length" />
+        <error line="65" column="141" source="standard:max-line-length" />
+        <error line="68" column="141" source="standard:max-line-length" />
+        <error line="71" column="141" source="standard:max-line-length" />
+        <error line="74" column="141" source="standard:max-line-length" />
+        <error line="77" column="141" source="standard:max-line-length" />
+        <error line="80" column="141" source="standard:max-line-length" />
+        <error line="83" column="141" source="standard:max-line-length" />
+        <error line="86" column="141" source="standard:max-line-length" />
+        <error line="89" column="141" source="standard:max-line-length" />
+        <error line="92" column="141" source="standard:max-line-length" />
+        <error line="95" column="141" source="standard:max-line-length" />
+        <error line="98" column="141" source="standard:max-line-length" />
+        <error line="101" column="141" source="standard:max-line-length" />
+        <error line="104" column="141" source="standard:max-line-length" />
+        <error line="107" column="141" source="standard:max-line-length" />
+        <error line="110" column="141" source="standard:max-line-length" />
+        <error line="113" column="141" source="standard:max-line-length" />
+        <error line="116" column="141" source="standard:max-line-length" />
+        <error line="119" column="141" source="standard:max-line-length" />
+        <error line="122" column="141" source="standard:max-line-length" />
+        <error line="125" column="141" source="standard:max-line-length" />
+        <error line="128" column="141" source="standard:max-line-length" />
+        <error line="131" column="141" source="standard:max-line-length" />
+        <error line="134" column="141" source="standard:max-line-length" />
+        <error line="137" column="141" source="standard:max-line-length" />
+        <error line="140" column="141" source="standard:max-line-length" />
+        <error line="143" column="141" source="standard:max-line-length" />
+        <error line="146" column="141" source="standard:max-line-length" />
+        <error line="149" column="141" source="standard:max-line-length" />
+        <error line="152" column="141" source="standard:max-line-length" />
+        <error line="155" column="141" source="standard:max-line-length" />
+        <error line="158" column="141" source="standard:max-line-length" />
+        <error line="161" column="141" source="standard:max-line-length" />
+        <error line="164" column="141" source="standard:max-line-length" />
+        <error line="167" column="141" source="standard:max-line-length" />
+        <error line="170" column="141" source="standard:max-line-length" />
+        <error line="173" column="141" source="standard:max-line-length" />
+        <error line="176" column="141" source="standard:max-line-length" />
+        <error line="179" column="141" source="standard:max-line-length" />
+        <error line="182" column="141" source="standard:max-line-length" />
+        <error line="185" column="141" source="standard:max-line-length" />
+        <error line="188" column="141" source="standard:max-line-length" />
+        <error line="191" column="141" source="standard:max-line-length" />
+        <error line="194" column="141" source="standard:max-line-length" />
+        <error line="197" column="141" source="standard:max-line-length" />
+        <error line="200" column="141" source="standard:max-line-length" />
+        <error line="203" column="141" source="standard:max-line-length" />
+        <error line="206" column="141" source="standard:max-line-length" />
+        <error line="209" column="141" source="standard:max-line-length" />
+        <error line="212" column="141" source="standard:max-line-length" />
+        <error line="215" column="141" source="standard:max-line-length" />
+        <error line="218" column="141" source="standard:max-line-length" />
+        <error line="221" column="141" source="standard:max-line-length" />
+        <error line="224" column="141" source="standard:max-line-length" />
+        <error line="227" column="141" source="standard:max-line-length" />
+        <error line="230" column="141" source="standard:max-line-length" />
+        <error line="233" column="141" source="standard:max-line-length" />
+        <error line="236" column="141" source="standard:max-line-length" />
+        <error line="239" column="141" source="standard:max-line-length" />
+        <error line="242" column="141" source="standard:max-line-length" />
+        <error line="245" column="141" source="standard:max-line-length" />
+        <error line="248" column="141" source="standard:max-line-length" />
+        <error line="251" column="141" source="standard:max-line-length" />
+        <error line="254" column="141" source="standard:max-line-length" />
+        <error line="257" column="141" source="standard:max-line-length" />
+        <error line="260" column="141" source="standard:max-line-length" />
+        <error line="263" column="141" source="standard:max-line-length" />
+        <error line="266" column="141" source="standard:max-line-length" />
+        <error line="269" column="141" source="standard:max-line-length" />
+        <error line="272" column="141" source="standard:max-line-length" />
+        <error line="275" column="141" source="standard:max-line-length" />
+        <error line="278" column="141" source="standard:max-line-length" />
+        <error line="281" column="141" source="standard:max-line-length" />
+        <error line="284" column="141" source="standard:max-line-length" />
+        <error line="287" column="141" source="standard:max-line-length" />
+        <error line="290" column="141" source="standard:max-line-length" />
+        <error line="293" column="141" source="standard:max-line-length" />
+        <error line="296" column="141" source="standard:max-line-length" />
+        <error line="299" column="141" source="standard:max-line-length" />
+        <error line="302" column="141" source="standard:max-line-length" />
+        <error line="305" column="141" source="standard:max-line-length" />
+        <error line="308" column="141" source="standard:max-line-length" />
+        <error line="311" column="141" source="standard:max-line-length" />
+        <error line="314" column="141" source="standard:max-line-length" />
+        <error line="317" column="141" source="standard:max-line-length" />
+        <error line="320" column="141" source="standard:max-line-length" />
+        <error line="323" column="141" source="standard:max-line-length" />
+        <error line="326" column="141" source="standard:max-line-length" />
+        <error line="329" column="141" source="standard:max-line-length" />
+        <error line="332" column="141" source="standard:max-line-length" />
+        <error line="335" column="141" source="standard:max-line-length" />
+        <error line="338" column="141" source="standard:max-line-length" />
+        <error line="341" column="141" source="standard:max-line-length" />
+        <error line="347" column="141" source="standard:max-line-length" />
+        <error line="350" column="141" source="standard:max-line-length" />
+        <error line="353" column="141" source="standard:max-line-length" />
+        <error line="356" column="141" source="standard:max-line-length" />
+        <error line="359" column="141" source="standard:max-line-length" />
+        <error line="362" column="141" source="standard:max-line-length" />
+        <error line="365" column="141" source="standard:max-line-length" />
+        <error line="368" column="141" source="standard:max-line-length" />
+        <error line="371" column="141" source="standard:max-line-length" />
+        <error line="374" column="141" source="standard:max-line-length" />
+        <error line="377" column="141" source="standard:max-line-length" />
+        <error line="380" column="141" source="standard:max-line-length" />
+        <error line="383" column="141" source="standard:max-line-length" />
+        <error line="386" column="141" source="standard:max-line-length" />
+        <error line="389" column="141" source="standard:max-line-length" />
+        <error line="392" column="141" source="standard:max-line-length" />
+        <error line="395" column="141" source="standard:max-line-length" />
+        <error line="398" column="141" source="standard:max-line-length" />
+        <error line="401" column="141" source="standard:max-line-length" />
+        <error line="404" column="141" source="standard:max-line-length" />
+        <error line="407" column="141" source="standard:max-line-length" />
+        <error line="410" column="141" source="standard:max-line-length" />
+        <error line="413" column="141" source="standard:max-line-length" />
+        <error line="416" column="141" source="standard:max-line-length" />
+        <error line="419" column="141" source="standard:max-line-length" />
+        <error line="422" column="141" source="standard:max-line-length" />
+        <error line="425" column="141" source="standard:max-line-length" />
+        <error line="428" column="141" source="standard:max-line-length" />
+        <error line="431" column="141" source="standard:max-line-length" />
+        <error line="434" column="141" source="standard:max-line-length" />
+        <error line="437" column="141" source="standard:max-line-length" />
+        <error line="440" column="141" source="standard:max-line-length" />
+        <error line="443" column="141" source="standard:max-line-length" />
+        <error line="446" column="141" source="standard:max-line-length" />
+        <error line="449" column="141" source="standard:max-line-length" />
+        <error line="452" column="141" source="standard:max-line-length" />
+        <error line="455" column="141" source="standard:max-line-length" />
+        <error line="458" column="141" source="standard:max-line-length" />
+        <error line="461" column="141" source="standard:max-line-length" />
+        <error line="464" column="141" source="standard:max-line-length" />
+        <error line="467" column="141" source="standard:max-line-length" />
+        <error line="470" column="141" source="standard:max-line-length" />
+        <error line="473" column="141" source="standard:max-line-length" />
+        <error line="476" column="141" source="standard:max-line-length" />
+        <error line="479" column="141" source="standard:max-line-length" />
+        <error line="482" column="141" source="standard:max-line-length" />
+        <error line="485" column="141" source="standard:max-line-length" />
+        <error line="488" column="141" source="standard:max-line-length" />
+        <error line="491" column="141" source="standard:max-line-length" />
+        <error line="494" column="141" source="standard:max-line-length" />
+        <error line="497" column="141" source="standard:max-line-length" />
+        <error line="500" column="141" source="standard:max-line-length" />
+        <error line="503" column="141" source="standard:max-line-length" />
+        <error line="506" column="141" source="standard:max-line-length" />
+        <error line="509" column="141" source="standard:max-line-length" />
+        <error line="512" column="141" source="standard:max-line-length" />
+        <error line="515" column="141" source="standard:max-line-length" />
+        <error line="518" column="141" source="standard:max-line-length" />
+        <error line="521" column="141" source="standard:max-line-length" />
+        <error line="524" column="141" source="standard:max-line-length" />
+        <error line="527" column="141" source="standard:max-line-length" />
+        <error line="530" column="141" source="standard:max-line-length" />
+        <error line="533" column="141" source="standard:max-line-length" />
+        <error line="536" column="141" source="standard:max-line-length" />
+        <error line="539" column="141" source="standard:max-line-length" />
+        <error line="542" column="141" source="standard:max-line-length" />
+        <error line="545" column="141" source="standard:max-line-length" />
+        <error line="548" column="141" source="standard:max-line-length" />
+        <error line="551" column="141" source="standard:max-line-length" />
+        <error line="554" column="141" source="standard:max-line-length" />
+        <error line="557" column="141" source="standard:max-line-length" />
+        <error line="560" column="141" source="standard:max-line-length" />
+        <error line="563" column="141" source="standard:max-line-length" />
+        <error line="566" column="141" source="standard:max-line-length" />
+        <error line="569" column="141" source="standard:max-line-length" />
+        <error line="572" column="141" source="standard:max-line-length" />
+        <error line="575" column="141" source="standard:max-line-length" />
+        <error line="578" column="141" source="standard:max-line-length" />
+        <error line="581" column="141" source="standard:max-line-length" />
+        <error line="584" column="141" source="standard:max-line-length" />
+        <error line="587" column="141" source="standard:max-line-length" />
+        <error line="590" column="141" source="standard:max-line-length" />
+        <error line="593" column="141" source="standard:max-line-length" />
+        <error line="596" column="141" source="standard:max-line-length" />
+        <error line="599" column="141" source="standard:max-line-length" />
+        <error line="602" column="141" source="standard:max-line-length" />
+        <error line="605" column="141" source="standard:max-line-length" />
+        <error line="608" column="141" source="standard:max-line-length" />
+        <error line="611" column="141" source="standard:max-line-length" />
+        <error line="614" column="141" source="standard:max-line-length" />
+        <error line="617" column="141" source="standard:max-line-length" />
+        <error line="620" column="141" source="standard:max-line-length" />
+        <error line="623" column="141" source="standard:max-line-length" />
+        <error line="626" column="141" source="standard:max-line-length" />
+        <error line="629" column="141" source="standard:max-line-length" />
+        <error line="632" column="141" source="standard:max-line-length" />
+        <error line="635" column="141" source="standard:max-line-length" />
+        <error line="638" column="141" source="standard:max-line-length" />
+        <error line="641" column="141" source="standard:max-line-length" />
+        <error line="644" column="141" source="standard:max-line-length" />
+        <error line="647" column="141" source="standard:max-line-length" />
+        <error line="650" column="141" source="standard:max-line-length" />
+        <error line="653" column="141" source="standard:max-line-length" />
+        <error line="656" column="141" source="standard:max-line-length" />
+        <error line="659" column="141" source="standard:max-line-length" />
+        <error line="662" column="141" source="standard:max-line-length" />
+        <error line="665" column="141" source="standard:max-line-length" />
+        <error line="668" column="141" source="standard:max-line-length" />
+        <error line="671" column="141" source="standard:max-line-length" />
+        <error line="674" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/LayersPanel.kt">
+        <error line="136" column="141" source="standard:max-line-length" />
+        <error line="165" column="141" source="standard:max-line-length" />
+        <error line="171" column="141" source="standard:max-line-length" />
+        <error line="273" column="141" source="standard:max-line-length" />
+        <error line="307" column="141" source="standard:max-line-length" />
+        <error line="324" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/ListBulk.kt">
+        <error line="87" column="141" source="standard:max-line-length" />
+        <error line="88" column="141" source="standard:max-line-length" />
+        <error line="100" column="141" source="standard:max-line-length" />
+        <error line="103" column="141" source="standard:max-line-length" />
+        <error line="104" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapAmbientController.kt">
+        <error line="39" column="5" source="standard:kdoc" />
+        <error line="47" column="141" source="standard:max-line-length" />
+        <error line="91" column="17" source="standard:property-naming" />
+        <error line="202" column="141" source="standard:max-line-length" />
+        <error line="227" column="141" source="standard:max-line-length" />
+        <error line="241" column="141" source="standard:max-line-length" />
+        <error line="292" column="141" source="standard:max-line-length" />
+        <error line="364" column="141" source="standard:max-line-length" />
+        <error line="367" column="141" source="standard:max-line-length" />
+        <error line="382" column="141" source="standard:max-line-length" />
+        <error line="417" column="140" source="standard:max-line-length" />
+        <error line="434" column="141" source="standard:max-line-length" />
+        <error line="439" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapBasemapStyle.kt">
+        <error line="67" column="141" source="standard:max-line-length" />
+        <error line="89" column="1" source="standard:kdoc" />
+        <error line="125" column="141" source="standard:max-line-length" />
+        <error line="196" column="141" source="standard:max-line-length" />
+        <error line="201" column="141" source="standard:max-line-length" />
+        <error line="241" column="141" source="standard:max-line-length" />
+        <error line="272" column="140" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapCameraUpdate.kt">
+        <error line="85" column="141" source="standard:max-line-length" />
+        <error line="251" column="141" source="standard:max-line-length" />
+        <error line="330" column="141" source="standard:max-line-length" />
+        <error line="413" column="141" source="standard:max-line-length" />
+        <error line="427" column="141" source="standard:max-line-length" />
+        <error line="441" column="141" source="standard:max-line-length" />
+        <error line="513" column="141" source="standard:max-line-length" />
+        <error line="580" column="141" source="standard:max-line-length" />
+        <error line="581" column="141" source="standard:max-line-length" />
+        <error line="644" column="141" source="standard:max-line-length" />
+        <error line="711" column="141" source="standard:max-line-length" />
+        <error line="742" column="141" source="standard:max-line-length" />
+        <error line="787" column="141" source="standard:max-line-length" />
+        <error line="792" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapCanvas.kt">
+        <error line="132" column="141" source="standard:max-line-length" />
+        <error line="168" column="141" source="standard:max-line-length" />
+        <error line="175" column="141" source="standard:max-line-length" />
+        <error line="176" column="141" source="standard:max-line-length" />
+        <error line="246" column="141" source="standard:max-line-length" />
+        <error line="605" column="141" source="standard:max-line-length" />
+        <error line="819" column="141" source="standard:max-line-length" />
+        <error line="874" column="1" source="standard:kdoc" />
+        <error line="881" column="1" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapCanvasConfig.kt">
+        <error line="337" column="1" source="standard:kdoc" />
+        <error line="359" column="141" source="standard:max-line-length" />
+        <error line="434" column="1" source="standard:kdoc" />
+        <error line="437" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapDataUpload.kt">
+        <error line="215" column="141" source="standard:max-line-length" />
+        <error line="365" column="141" source="standard:max-line-length" />
+        <error line="426" column="141" source="standard:max-line-length" />
+        <error line="474" column="141" source="standard:max-line-length" />
+        <error line="512" column="141" source="standard:max-line-length" />
+        <error line="517" column="141" source="standard:max-line-length" />
+        <error line="620" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapDeepLinkController.kt">
+        <error line="146" column="141" source="standard:max-line-length" />
+        <error line="189" column="141" source="standard:max-line-length" />
+        <error line="313" column="141" source="standard:max-line-length" />
+        <error line="317" column="141" source="standard:max-line-length" />
+        <error line="358" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapFollowEffects.kt">
+        <error line="422" column="141" source="standard:max-line-length" />
+        <error line="458" column="141" source="standard:max-line-length" />
+        <error line="469" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapFonts.kt">
+        <error line="92" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapGesturesAndTaps.kt">
+        <error line="551" column="141" source="standard:max-line-length" />
+        <error line="581" column="141" source="standard:max-line-length" />
+        <error line="589" column="141" source="standard:max-line-length" />
+        <error line="601" column="141" source="standard:max-line-length" />
+        <error line="603" column="141" source="standard:max-line-length" />
+        <error line="607" column="141" source="standard:max-line-length" />
+        <error line="690" column="141" source="standard:max-line-length" />
+        <error line="693" column="141" source="standard:max-line-length" />
+        <error line="761" column="141" source="standard:max-line-length" />
+        <error line="820" column="141" source="standard:max-line-length" />
+        <error line="832" column="141" source="standard:max-line-length" />
+        <error line="958" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapLayersController.kt">
+        <error line="75" column="141" source="standard:max-line-length" />
+        <error line="99" column="5" source="standard:kdoc" />
+        <error line="102" column="5" source="standard:kdoc" />
+        <error line="123" column="141" source="standard:max-line-length" />
+        <error line="126" column="141" source="standard:max-line-length" />
+        <error line="146" column="141" source="standard:max-line-length" />
+        <error line="148" column="141" source="standard:max-line-length" />
+        <error line="178" column="141" source="standard:max-line-length" />
+        <error line="192" column="141" source="standard:max-line-length" />
+        <error line="205" column="141" source="standard:max-line-length" />
+        <error line="242" column="141" source="standard:max-line-length" />
+        <error line="351" column="141" source="standard:max-line-length" />
+        <error line="357" column="141" source="standard:max-line-length" />
+        <error line="359" column="141" source="standard:max-line-length" />
+        <error line="362" column="141" source="standard:max-line-length" />
+        <error line="365" column="5" source="standard:kdoc" />
+        <error line="370" column="5" source="standard:kdoc" />
+        <error line="493" column="141" source="standard:max-line-length" />
+        <error line="494" column="141" source="standard:max-line-length" />
+        <error line="560" column="141" source="standard:max-line-length" />
+        <error line="577" column="141" source="standard:max-line-length" />
+        <error line="628" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapLayersSetup.kt">
+        <error line="270" column="141" source="standard:max-line-length" />
+        <error line="276" column="141" source="standard:max-line-length" />
+        <error line="277" column="141" source="standard:max-line-length" />
+        <error line="396" column="141" source="standard:max-line-length" />
+        <error line="401" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapListsSheet.kt">
+        <error line="130" column="141" source="standard:max-line-length" />
+        <error line="133" column="141" source="standard:max-line-length" />
+        <error line="142" column="141" source="standard:max-line-length" />
+        <error line="143" column="141" source="standard:max-line-length" />
+        <error line="203" column="141" source="standard:max-line-length" />
+        <error line="204" column="141" source="standard:max-line-length" />
+        <error line="208" column="141" source="standard:max-line-length" />
+        <error line="210" column="141" source="standard:max-line-length" />
+        <error line="223" column="141" source="standard:max-line-length" />
+        <error line="224" column="141" source="standard:max-line-length" />
+        <error line="253" column="141" source="standard:max-line-length" />
+        <error line="254" column="141" source="standard:max-line-length" />
+        <error line="261" column="141" source="standard:max-line-length" />
+        <error line="279" column="141" source="standard:max-line-length" />
+        <error line="310" column="141" source="standard:max-line-length" />
+        <error line="328" column="141" source="standard:max-line-length" />
+        <error line="404" column="141" source="standard:max-line-length" />
+        <error line="417" column="141" source="standard:max-line-length" />
+        <error line="550" column="141" source="standard:max-line-length" />
+        <error line="561" column="141" source="standard:max-line-length" />
+        <error line="617" column="141" source="standard:max-line-length" />
+        <error line="734" column="141" source="standard:max-line-length" />
+        <error line="738" column="141" source="standard:max-line-length" />
+        <error line="756" column="141" source="standard:max-line-length" />
+        <error line="767" column="141" source="standard:max-line-length" />
+        <error line="832" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapLocationController.kt">
+        <error line="193" column="141" source="standard:max-line-length" />
+        <error line="423" column="141" source="standard:max-line-length" />
+        <error line="444" column="141" source="standard:max-line-length" />
+        <error line="469" column="141" source="standard:max-line-length" />
+        <error line="474" column="141" source="standard:max-line-length" />
+        <error line="492" column="5" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapNavChrome.kt">
+        <error line="85" column="141" source="standard:max-line-length" />
+        <error line="92" column="141" source="standard:max-line-length" />
+        <error line="104" column="141" source="standard:max-line-length" />
+        <error line="131" column="1" source="standard:kdoc" />
+        <error line="244" column="141" source="standard:max-line-length" />
+        <error line="271" column="141" source="standard:max-line-length" />
+        <error line="329" column="141" source="standard:max-line-length" />
+        <error line="438" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapNavFollowLoop.kt">
+        <error line="237" column="141" source="standard:max-line-length" />
+        <error line="238" column="141" source="standard:max-line-length" />
+        <error line="303" column="141" source="standard:max-line-length" />
+        <error line="311" column="141" source="standard:max-line-length" />
+        <error line="375" column="141" source="standard:max-line-length" />
+        <error line="424" column="141" source="standard:max-line-length" />
+        <error line="426" column="141" source="standard:max-line-length" />
+        <error line="638" column="141" source="standard:max-line-length" />
+        <error line="652" column="141" source="standard:max-line-length" />
+        <error line="711" column="141" source="standard:max-line-length" />
+        <error line="732" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapNavLabelEffects.kt">
+        <error line="103" column="141" source="standard:max-line-length" />
+        <error line="180" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapNavRoadLabels.kt">
+        <error line="67" column="1" source="standard:kdoc" />
+        <error line="163" column="141" source="standard:max-line-length" />
+        <error line="204" column="141" source="standard:max-line-length" />
+        <error line="651" column="141" source="standard:max-line-length" />
+        <error line="684" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapOfflineRegionsController.kt">
+        <error line="86" column="141" source="standard:max-line-length" />
+        <error line="96" column="141" source="standard:max-line-length" />
+        <error line="106" column="141" source="standard:max-line-length" />
+        <error line="130" column="141" source="standard:max-line-length" />
+        <error line="141" column="5" source="standard:kdoc" />
+        <error line="150" column="141" source="standard:max-line-length" />
+        <error line="168" column="141" source="standard:max-line-length" />
+        <error line="224" column="141" source="standard:max-line-length" />
+        <error line="228" column="141" source="standard:max-line-length" />
+        <error line="229" column="141" source="standard:max-line-length" />
+        <error line="262" column="141" source="standard:max-line-length" />
+        <error line="265" column="141" source="standard:max-line-length" />
+        <error line="267" column="141" source="standard:max-line-length" />
+        <error line="285" column="141" source="standard:max-line-length" />
+        <error line="302" column="141" source="standard:max-line-length" />
+        <error line="400" column="141" source="standard:max-line-length" />
+        <error line="417" column="141" source="standard:max-line-length" />
+        <error line="438" column="141" source="standard:max-line-length" />
+        <error line="465" column="141" source="standard:max-line-length" />
+        <error line="482" column="141" source="standard:max-line-length" />
+        <error line="490" column="141" source="standard:max-line-length" />
+        <error line="497" column="141" source="standard:max-line-length" />
+        <error line="515" column="141" source="standard:max-line-length" />
+        <error line="527" column="141" source="standard:max-line-length" />
+        <error line="558" column="141" source="standard:max-line-length" />
+        <error line="560" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapOfflineStorageController.kt">
+        <error line="119" column="5" source="standard:kdoc" />
+        <error line="139" column="141" source="standard:max-line-length" />
+        <error line="154" column="141" source="standard:max-line-length" />
+        <error line="174" column="141" source="standard:max-line-length" />
+        <error line="221" column="141" source="standard:max-line-length" />
+        <error line="233" column="141" source="standard:max-line-length" />
+        <error line="237" column="141" source="standard:max-line-length" />
+        <error line="241" column="141" source="standard:max-line-length" />
+        <error line="265" column="141" source="standard:max-line-length" />
+        <error line="288" column="141" source="standard:max-line-length" />
+        <error line="290" column="141" source="standard:max-line-length" />
+        <error line="295" column="141" source="standard:max-line-length" />
+        <error line="306" column="141" source="standard:max-line-length" />
+        <error line="318" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapOverlayEffects.kt">
+        <error line="72" column="141" source="standard:max-line-length" />
+        <error line="75" column="141" source="standard:max-line-length" />
+        <error line="132" column="141" source="standard:max-line-length" />
+        <error line="139" column="141" source="standard:max-line-length" />
+        <error line="231" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapOverlayLayers.kt">
+        <error line="220" column="141" source="standard:max-line-length" />
+        <error line="264" column="141" source="standard:max-line-length" />
+        <error line="305" column="141" source="standard:max-line-length" />
+        <error line="361" column="141" source="standard:max-line-length" />
+        <error line="669" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapOverlays.kt">
+        <error line="101" column="141" source="standard:max-line-length" />
+        <error line="102" column="141" source="standard:max-line-length" />
+        <error line="103" column="141" source="standard:max-line-length" />
+        <error line="164" column="141" source="standard:max-line-length" />
+        <error line="194" column="141" source="standard:max-line-length" />
+        <error line="236" column="141" source="standard:max-line-length" />
+        <error line="245" column="141" source="standard:max-line-length" />
+        <error line="277" column="141" source="standard:max-line-length" />
+        <error line="461" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapPerf.kt">
+        <error line="69" column="141" source="standard:max-line-length" />
+        <error line="85" column="141" source="standard:max-line-length" />
+        <error line="95" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapPlaceDetailsController.kt">
+        <error line="43" column="141" source="standard:max-line-length" />
+        <error line="99" column="5" source="standard:kdoc" />
+        <error line="110" column="141" source="standard:max-line-length" />
+        <error line="111" column="141" source="standard:max-line-length" />
+        <error line="159" column="141" source="standard:max-line-length" />
+        <error line="182" column="141" source="standard:max-line-length" />
+        <error line="205" column="5" source="standard:kdoc" />
+        <error line="225" column="141" source="standard:max-line-length" />
+        <error line="234" column="141" source="standard:max-line-length" />
+        <error line="243" column="141" source="standard:max-line-length" />
+        <error line="252" column="141" source="standard:max-line-length" />
+        <error line="278" column="141" source="standard:max-line-length" />
+        <error line="341" column="141" source="standard:max-line-length" />
+        <error line="357" column="141" source="standard:max-line-length" />
+        <error line="429" column="141" source="standard:max-line-length" />
+        <error line="456" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapPlaceMediaController.kt">
+        <error line="43" column="5" source="standard:kdoc" />
+        <error line="69" column="141" source="standard:max-line-length" />
+        <error line="144" column="141" source="standard:max-line-length" />
+        <error line="145" column="141" source="standard:max-line-length" />
+        <error line="149" column="141" source="standard:max-line-length" />
+        <error line="157" column="141" source="standard:max-line-length" />
+        <error line="179" column="141" source="standard:max-line-length" />
+        <error line="232" column="141" source="standard:max-line-length" />
+        <error line="303" column="141" source="standard:max-line-length" />
+        <error line="410" column="141" source="standard:max-line-length" />
+        <error line="412" column="141" source="standard:max-line-length" />
+        <error line="415" column="141" source="standard:max-line-length" />
+        <error line="419" column="141" source="standard:max-line-length" />
+        <error line="424" column="141" source="standard:max-line-length" />
+        <error line="431" column="141" source="standard:max-line-length" />
+        <error line="434" column="141" source="standard:max-line-length" />
+        <error line="441" column="141" source="standard:max-line-length" />
+        <error line="446" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapPlacesTierEffect.kt">
+        <error line="117" column="141" source="standard:max-line-length" />
+        <error line="268" column="141" source="standard:max-line-length" />
+        <error line="269" column="141" source="standard:max-line-length" />
+        <error line="270" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapPoiDedupe.kt">
+        <error line="43" column="141" source="standard:max-line-length" />
+        <error line="96" column="141" source="standard:max-line-length" />
+        <error line="97" column="141" source="standard:max-line-length" />
+        <error line="114" column="141" source="standard:max-line-length" />
+        <error line="117" column="141" source="standard:max-line-length" />
+        <error line="161" column="141" source="standard:max-line-length" />
+        <error line="184" column="141" source="standard:max-line-length" />
+        <error line="188" column="141" source="standard:max-line-length" />
+        <error line="240" column="141" source="standard:max-line-length" />
+        <error line="314" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapPuckMath.kt">
+        <error line="228" column="1" source="standard:kdoc" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapResultCard.kt">
+        <error line="91" column="141" source="standard:max-line-length" />
+        <error line="93" column="141" source="standard:max-line-length" />
+        <error line="95" column="141" source="standard:max-line-length" />
+        <error line="97" column="141" source="standard:max-line-length" />
+        <error line="111" column="141" source="standard:max-line-length" />
+        <error line="277" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapRoutingController.kt">
+        <error line="193" column="141" source="standard:max-line-length" />
+        <error line="225" column="141" source="standard:max-line-length" />
+        <error line="235" column="141" source="standard:max-line-length" />
+        <error line="248" column="141" source="standard:max-line-length" />
+        <error line="285" column="141" source="standard:max-line-length" />
+        <error line="314" column="141" source="standard:max-line-length" />
+        <error line="405" column="141" source="standard:max-line-length" />
+        <error line="407" column="141" source="standard:max-line-length" />
+        <error line="417" column="141" source="standard:max-line-length" />
+        <error line="518" column="141" source="standard:max-line-length" />
+        <error line="525" column="141" source="standard:max-line-length" />
+        <error line="577" column="141" source="standard:max-line-length" />
+        <error line="632" column="141" source="standard:max-line-length" />
+        <error line="634" column="141" source="standard:max-line-length" />
+        <error line="640" column="141" source="standard:max-line-length" />
+        <error line="658" column="141" source="standard:max-line-length" />
+        <error line="662" column="141" source="standard:max-line-length" />
+        <error line="687" column="141" source="standard:max-line-length" />
+        <error line="699" column="141" source="standard:max-line-length" />
+        <error line="714" column="141" source="standard:max-line-length" />
+        <error line="747" column="141" source="standard:max-line-length" />
+        <error line="766" column="141" source="standard:max-line-length" />
+        <error line="811" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapSavedController.kt">
+        <error line="131" column="141" source="standard:max-line-length" />
+        <error line="140" column="141" source="standard:max-line-length" />
+        <error line="143" column="141" source="standard:max-line-length" />
+        <error line="152" column="5" source="standard:kdoc" />
+        <error line="227" column="141" source="standard:max-line-length" />
+        <error line="324" column="141" source="standard:max-line-length" />
+        <error line="329" column="141" source="standard:max-line-length" />
+        <error line="333" column="141" source="standard:max-line-length" />
+        <error line="388" column="141" source="standard:max-line-length" />
+        <error line="433" column="141" source="standard:max-line-length" />
+        <error line="450" column="141" source="standard:max-line-length" />
+        <error line="586" column="141" source="standard:max-line-length" />
+        <error line="599" column="141" source="standard:max-line-length" />
+        <error line="625" column="141" source="standard:max-line-length" />
+        <error line="626" column="141" source="standard:max-line-length" />
+        <error line="632" column="141" source="standard:max-line-length" />
+        <error line="650" column="5" source="standard:kdoc" />
+        <error line="659" column="141" source="standard:max-line-length" />
+        <error line="820" column="141" source="standard:max-line-length" />
+        <error line="851" column="140" source="standard:max-line-length" />
+        <error line="867" column="141" source="standard:max-line-length" />
+        <error line="905" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapScreen.kt">
+        <error line="3" column="1" source="standard:import-ordering" />
+        <error line="181" column="1" source="standard:import-ordering" />
+        <error line="523" column="141" source="standard:max-line-length" />
+        <error line="629" column="141" source="standard:max-line-length" />
+        <error line="1035" column="141" source="standard:max-line-length" />
+        <error line="1068" column="141" source="standard:max-line-length" />
+        <error line="1071" column="141" source="standard:max-line-length" />
+        <error line="1086" column="141" source="standard:max-line-length" />
+        <error line="1113" column="141" source="standard:max-line-length" />
+        <error line="1347" column="141" source="standard:max-line-length" />
+        <error line="1400" column="141" source="standard:max-line-length" />
+        <error line="1461" column="141" source="standard:max-line-length" />
+        <error line="1489" column="141" source="standard:max-line-length" />
+        <error line="1598" column="141" source="standard:max-line-length" />
+        <error line="1604" column="141" source="standard:max-line-length" />
+        <error line="1607" column="141" source="standard:max-line-length" />
+        <error line="1640" column="141" source="standard:max-line-length" />
+        <error line="1657" column="141" source="standard:max-line-length" />
+        <error line="1662" column="141" source="standard:max-line-length" />
+        <error line="1676" column="141" source="standard:max-line-length" />
+        <error line="1681" column="141" source="standard:max-line-length" />
+        <error line="1694" column="141" source="standard:max-line-length" />
+        <error line="1755" column="141" source="standard:max-line-length" />
+        <error line="1850" column="141" source="standard:max-line-length" />
+        <error line="1881" column="141" source="standard:max-line-length" />
+        <error line="2004" column="141" source="standard:max-line-length" />
+        <error line="2011" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapSearchController.kt">
+        <error line="101" column="141" source="standard:max-line-length" />
+        <error line="107" column="141" source="standard:max-line-length" />
+        <error line="121" column="141" source="standard:max-line-length" />
+        <error line="134" column="141" source="standard:max-line-length" />
+        <error line="160" column="141" source="standard:max-line-length" />
+        <error line="304" column="141" source="standard:max-line-length" />
+        <error line="313" column="141" source="standard:max-line-length" />
+        <error line="356" column="141" source="standard:max-line-length" />
+        <error line="360" column="141" source="standard:max-line-length" />
+        <error line="364" column="141" source="standard:max-line-length" />
+        <error line="365" column="141" source="standard:max-line-length" />
+        <error line="394" column="141" source="standard:max-line-length" />
+        <error line="403" column="141" source="standard:max-line-length" />
+        <error line="429" column="141" source="standard:max-line-length" />
+        <error line="470" column="141" source="standard:max-line-length" />
+        <error line="472" column="141" source="standard:max-line-length" />
+        <error line="482" column="5" source="standard:kdoc" />
+        <error line="496" column="141" source="standard:max-line-length" />
+        <error line="550" column="141" source="standard:max-line-length" />
+        <error line="561" column="141" source="standard:max-line-length" />
+        <error line="583" column="141" source="standard:max-line-length" />
+        <error line="593" column="141" source="standard:max-line-length" />
+        <error line="630" column="141" source="standard:max-line-length" />
+        <error line="641" column="141" source="standard:max-line-length" />
+        <error line="644" column="141" source="standard:max-line-length" />
+        <error line="704" column="141" source="standard:max-line-length" />
+        <error line="712" column="141" source="standard:max-line-length" />
+        <error line="715" column="141" source="standard:max-line-length" />
+        <error line="746" column="141" source="standard:max-line-length" />
+        <error line="749" column="141" source="standard:max-line-length" />
+        <error line="757" column="141" source="standard:max-line-length" />
+        <error line="761" column="141" source="standard:max-line-length" />
+        <error line="784" column="141" source="standard:max-line-length" />
+        <error line="795" column="141" source="standard:max-line-length" />
+        <error line="804" column="141" source="standard:max-line-length" />
+        <error line="809" column="141" source="standard:max-line-length" />
+        <error line="811" column="141" source="standard:max-line-length" />
+        <error line="814" column="141" source="standard:max-line-length" />
+        <error line="824" column="141" source="standard:max-line-length" />
+        <error line="834" column="141" source="standard:max-line-length" />
+        <error line="844" column="141" source="standard:max-line-length" />
+        <error line="846" column="141" source="standard:max-line-length" />
+        <error line="852" column="141" source="standard:max-line-length" />
+        <error line="859" column="141" source="standard:max-line-length" />
+        <error line="865" column="141" source="standard:max-line-length" />
+        <error line="867" column="141" source="standard:max-line-length" />
+        <error line="870" column="141" source="standard:max-line-length" />
+        <error line="876" column="5" source="standard:kdoc" />
+        <error line="887" column="141" source="standard:max-line-length" />
+        <error line="897" column="141" source="standard:max-line-length" />
+        <error line="928" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapSearchEntry.kt">
+        <error line="440" column="141" source="standard:max-line-length" />
+        <error line="444" column="141" source="standard:max-line-length" />
+        <error line="470" column="141" source="standard:max-line-length" />
+        <error line="500" column="141" source="standard:max-line-length" />
+        <error line="957" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapSearchResults.kt">
+        <error line="280" column="141" source="standard:max-line-length" />
+        <error line="367" column="141" source="standard:max-line-length" />
+        <error line="389" column="141" source="standard:max-line-length" />
+        <error line="441" column="141" source="standard:max-line-length" />
+        <error line="445" column="141" source="standard:max-line-length" />
+        <error line="453" column="141" source="standard:max-line-length" />
+        <error line="480" column="141" source="standard:max-line-length" />
+        <error line="494" column="141" source="standard:max-line-length" />
+        <error line="498" column="141" source="standard:max-line-length" />
+        <error line="512" column="141" source="standard:max-line-length" />
+        <error line="516" column="141" source="standard:max-line-length" />
+        <error line="555" column="141" source="standard:max-line-length" />
+        <error line="585" column="141" source="standard:max-line-length" />
+        <error line="628" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapSurface.kt">
+        <error line="19" column="1" source="standard:kdoc" />
+        <error line="75" column="141" source="standard:max-line-length" />
+        <error line="86" column="141" source="standard:max-line-length" />
+        <error line="190" column="141" source="standard:max-line-length" />
+        <error line="212" column="141" source="standard:max-line-length" />
+        <error line="252" column="141" source="standard:max-line-length" />
+        <error line="298" column="141" source="standard:max-line-length" />
+        <error line="300" column="141" source="standard:max-line-length" />
+        <error line="309" column="141" source="standard:max-line-length" />
+        <error line="314" column="141" source="standard:max-line-length" />
+        <error line="350" column="141" source="standard:max-line-length" />
+        <error line="423" column="141" source="standard:max-line-length" />
+        <error line="424" column="141" source="standard:max-line-length" />
+        <error line="425" column="141" source="standard:max-line-length" />
+        <error line="437" column="141" source="standard:max-line-length" />
+        <error line="444" column="141" source="standard:max-line-length" />
+        <error line="449" column="141" source="standard:max-line-length" />
+        <error line="461" column="141" source="standard:max-line-length" />
+        <error line="481" column="141" source="standard:max-line-length" />
+        <error line="505" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapTapResolver.kt">
+        <error line="54" column="17" source="standard:property-naming" />
+        <error line="69" column="17" source="standard:property-naming" />
+        <error line="92" column="5" source="standard:kdoc" />
+        <error line="97" column="17" source="standard:property-naming" />
+        <error line="136" column="141" source="standard:max-line-length" />
+        <error line="173" column="5" source="standard:kdoc" />
+        <error line="205" column="141" source="standard:max-line-length" />
+        <error line="244" column="141" source="standard:max-line-length" />
+        <error line="416" column="141" source="standard:max-line-length" />
+        <error line="436" column="141" source="standard:max-line-length" />
+        <error line="451" column="141" source="standard:max-line-length" />
+        <error line="493" column="141" source="standard:max-line-length" />
+        <error line="497" column="141" source="standard:max-line-length" />
+        <error line="541" column="141" source="standard:max-line-length" />
+        <error line="559" column="141" source="standard:max-line-length" />
+        <error line="600" column="141" source="standard:max-line-length" />
+        <error line="605" column="17" source="standard:property-naming" />
+        <error line="607" column="5" source="standard:kdoc" />
+        <error line="616" column="17" source="standard:property-naming" />
+        <error line="619" column="17" source="standard:property-naming" />
+        <error line="625" column="17" source="standard:property-naming" />
+        <error line="639" column="141" source="standard:max-line-length" />
+        <error line="657" column="17" source="standard:property-naming" />
+        <error line="659" column="5" source="standard:kdoc" />
+        <error line="674" column="141" source="standard:max-line-length" />
+        <error line="675" column="141" source="standard:max-line-length" />
+        <error line="692" column="141" source="standard:max-line-length" />
+        <error line="694" column="5" source="standard:kdoc" />
+        <error line="742" column="141" source="standard:max-line-length" />
+        <error line="763" column="141" source="standard:max-line-length" />
+        <error line="775" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapTelemetry.kt">
+        <error line="43" column="141" source="standard:max-line-length" />
+        <error line="47" column="141" source="standard:max-line-length" />
+        <error line="48" column="141" source="standard:max-line-length" />
+        <error line="51" column="141" source="standard:max-line-length" />
+        <error line="52" column="141" source="standard:max-line-length" />
+        <error line="53" column="141" source="standard:max-line-length" />
+        <error line="63" column="141" source="standard:max-line-length" />
+        <error line="75" column="141" source="standard:max-line-length" />
+        <error line="76" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapThemes.kt">
+        <error line="102" column="141" source="standard:max-line-length" />
+        <error line="121" column="141" source="standard:max-line-length" />
+        <error line="214" column="141" source="standard:max-line-length" />
+        <error line="252" column="141" source="standard:max-line-length" />
+        <error line="285" column="1" source="standard:kdoc" />
+        <error line="363" column="141" source="standard:max-line-length" />
+        <error line="401" column="141" source="standard:max-line-length" />
+        <error line="532" column="141" source="standard:max-line-length" />
+        <error line="578" column="141" source="standard:max-line-length" />
+        <error line="628" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapUiState.kt">
+        <error line="53" column="141" source="standard:max-line-length" />
+        <error line="73" column="141" source="standard:max-line-length" />
+        <error line="148" column="141" source="standard:max-line-length" />
+        <error line="152" column="141" source="standard:max-line-length" />
+        <error line="273" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MapViewModel.kt">
+        <error line="256" column="141" source="standard:max-line-length" />
+        <error line="328" column="141" source="standard:max-line-length" />
+        <error line="507" column="141" source="standard:max-line-length" />
+        <error line="546" column="141" source="standard:max-line-length" />
+        <error line="770" column="141" source="standard:max-line-length" />
+        <error line="794" column="141" source="standard:max-line-length" />
+        <error line="889" column="5" source="standard:kdoc" />
+        <error line="917" column="141" source="standard:max-line-length" />
+        <error line="931" column="141" source="standard:max-line-length" />
+        <error line="949" column="141" source="standard:max-line-length" />
+        <error line="950" column="141" source="standard:max-line-length" />
+        <error line="974" column="5" source="standard:kdoc" />
+        <error line="998" column="141" source="standard:max-line-length" />
+        <error line="1105" column="141" source="standard:max-line-length" />
+        <error line="1108" column="141" source="standard:max-line-length" />
+        <error line="1109" column="141" source="standard:max-line-length" />
+        <error line="1110" column="141" source="standard:max-line-length" />
+        <error line="1215" column="141" source="standard:max-line-length" />
+        <error line="1241" column="141" source="standard:max-line-length" />
+        <error line="1242" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/MyMapIcons.kt">
+        <error line="40" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/NavController.kt">
+        <error line="134" column="141" source="standard:max-line-length" />
+        <error line="176" column="141" source="standard:max-line-length" />
+        <error line="243" column="141" source="standard:max-line-length" />
+        <error line="388" column="5" source="standard:kdoc" />
+        <error line="631" column="141" source="standard:max-line-length" />
+        <error line="635" column="141" source="standard:max-line-length" />
+        <error line="697" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/NavFraming.kt">
+        <error line="187" column="141" source="standard:max-line-length" />
+        <error line="195" column="141" source="standard:max-line-length" />
+        <error line="221" column="140" source="standard:max-line-length" />
+        <error line="235" column="141" source="standard:max-line-length" />
+        <error line="243" column="141" source="standard:max-line-length" />
+        <error line="334" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/PaintedRoadsLayer.kt">
+        <error line="211" column="141" source="standard:max-line-length" />
+        <error line="239" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/PoiIcons.kt">
+        <error line="157" column="5" source="standard:kdoc" />
+        <error line="411" column="141" source="standard:max-line-length" />
+        <error line="412" column="141" source="standard:max-line-length" />
+        <error line="419" column="141" source="standard:max-line-length" />
+        <error line="420" column="141" source="standard:max-line-length" />
+        <error line="448" column="141" source="standard:max-line-length" />
+        <error line="628" column="5" source="standard:kdoc" />
+        <error line="739" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/RoadShields.kt">
+        <error line="60" column="141" source="standard:max-line-length" />
+        <error line="79" column="141" source="standard:max-line-length" />
+        <error line="85" column="141" source="standard:max-line-length" />
+        <error line="110" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/RouteBubblePoints.kt">
+        <error line="36" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/map/SwipeRow.kt">
+        <error line="164" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/nav/DrivingChrome.kt">
+        <error line="91" column="141" source="standard:max-line-length" />
+        <error line="124" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/nav/NavOverlays.kt">
+        <error line="3" column="1" source="standard:import-ordering" />
+        <error line="268" column="141" source="standard:max-line-length" />
+        <error line="327" column="141" source="standard:max-line-length" />
+        <error line="441" column="141" source="standard:max-line-length" />
+        <error line="570" column="1" source="standard:kdoc" />
+        <error line="607" column="141" source="standard:max-line-length" />
+        <error line="683" column="141" source="standard:max-line-length" />
+        <error line="792" column="141" source="standard:max-line-length" />
+        <error line="802" column="141" source="standard:max-line-length" />
+        <error line="804" column="141" source="standard:max-line-length" />
+        <error line="805" column="141" source="standard:max-line-length" />
+        <error line="848" column="141" source="standard:max-line-length" />
+        <error line="871" column="141" source="standard:max-line-length" />
+        <error line="1177" column="141" source="standard:max-line-length" />
+        <error line="1421" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/nav/StepsSheet.kt">
+        <error line="281" column="141" source="standard:max-line-length" />
+        <error line="282" column="141" source="standard:max-line-length" />
+        <error line="306" column="141" source="standard:max-line-length" />
+        <error line="314" column="141" source="standard:max-line-length" />
+        <error line="367" column="141" source="standard:max-line-length" />
+        <error line="468" column="141" source="standard:max-line-length" />
+        <error line="518" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/place/GoogleChooser.kt">
+        <error line="165" column="141" source="standard:max-line-length" />
+        <error line="225" column="141" source="standard:max-line-length" />
+        <error line="282" column="141" source="standard:max-line-length" />
+        <error line="291" column="141" source="standard:max-line-length" />
+        <error line="295" column="141" source="standard:max-line-length" />
+        <error line="296" column="141" source="standard:max-line-length" />
+        <error line="334" column="141" source="standard:max-line-length" />
+        <error line="339" column="141" source="standard:max-line-length" />
+        <error line="375" column="141" source="standard:max-line-length" />
+        <error line="406" column="141" source="standard:max-line-length" />
+        <error line="411" column="141" source="standard:max-line-length" />
+        <error line="415" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/place/PlaceOrigin.kt">
+        <error line="24" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/place/PlaceSheet.kt">
+        <error line="3" column="1" source="standard:import-ordering" />
+        <error line="102" column="1" source="standard:import-ordering" />
+        <error line="548" column="141" source="standard:max-line-length" />
+        <error line="708" column="141" source="standard:max-line-length" />
+        <error line="805" column="141" source="standard:max-line-length" />
+        <error line="845" column="141" source="standard:max-line-length" />
+        <error line="847" column="141" source="standard:max-line-length" />
+        <error line="873" column="141" source="standard:max-line-length" />
+        <error line="883" column="141" source="standard:max-line-length" />
+        <error line="908" column="141" source="standard:max-line-length" />
+        <error line="938" column="141" source="standard:max-line-length" />
+        <error line="941" column="141" source="standard:max-line-length" />
+        <error line="960" column="141" source="standard:max-line-length" />
+        <error line="968" column="141" source="standard:max-line-length" />
+        <error line="989" column="141" source="standard:max-line-length" />
+        <error line="996" column="141" source="standard:max-line-length" />
+        <error line="999" column="141" source="standard:max-line-length" />
+        <error line="1005" column="141" source="standard:max-line-length" />
+        <error line="1007" column="141" source="standard:max-line-length" />
+        <error line="1010" column="141" source="standard:max-line-length" />
+        <error line="1012" column="141" source="standard:max-line-length" />
+        <error line="1021" column="141" source="standard:max-line-length" />
+        <error line="1034" column="141" source="standard:max-line-length" />
+        <error line="1037" column="141" source="standard:max-line-length" />
+        <error line="1051" column="141" source="standard:max-line-length" />
+        <error line="1066" column="141" source="standard:max-line-length" />
+        <error line="1073" column="141" source="standard:max-line-length" />
+        <error line="1077" column="141" source="standard:max-line-length" />
+        <error line="1088" column="141" source="standard:max-line-length" />
+        <error line="1101" column="141" source="standard:max-line-length" />
+        <error line="1111" column="141" source="standard:max-line-length" />
+        <error line="1113" column="141" source="standard:max-line-length" />
+        <error line="1124" column="141" source="standard:max-line-length" />
+        <error line="1157" column="141" source="standard:max-line-length" />
+        <error line="1183" column="141" source="standard:max-line-length" />
+        <error line="1197" column="141" source="standard:max-line-length" />
+        <error line="1202" column="141" source="standard:max-line-length" />
+        <error line="1204" column="141" source="standard:max-line-length" />
+        <error line="1292" column="141" source="standard:max-line-length" />
+        <error line="1386" column="141" source="standard:max-line-length" />
+        <error line="1387" column="141" source="standard:max-line-length" />
+        <error line="1421" column="141" source="standard:max-line-length" />
+        <error line="1425" column="141" source="standard:max-line-length" />
+        <error line="1427" column="141" source="standard:max-line-length" />
+        <error line="1433" column="141" source="standard:max-line-length" />
+        <error line="1446" column="141" source="standard:max-line-length" />
+        <error line="1672" column="141" source="standard:max-line-length" />
+        <error line="1686" column="141" source="standard:max-line-length" />
+        <error line="1690" column="141" source="standard:max-line-length" />
+        <error line="1697" column="141" source="standard:max-line-length" />
+        <error line="1869" column="141" source="standard:max-line-length" />
+        <error line="1918" column="141" source="standard:max-line-length" />
+        <error line="2000" column="141" source="standard:max-line-length" />
+        <error line="2325" column="141" source="standard:max-line-length" />
+        <error line="2527" column="141" source="standard:max-line-length" />
+        <error line="2725" column="141" source="standard:max-line-length" />
+        <error line="2834" column="141" source="standard:max-line-length" />
+        <error line="2855" column="141" source="standard:max-line-length" />
+        <error line="2881" column="141" source="standard:max-line-length" />
+        <error line="2899" column="141" source="standard:max-line-length" />
+        <error line="2938" column="141" source="standard:max-line-length" />
+        <error line="2970" column="141" source="standard:max-line-length" />
+        <error line="3001" column="141" source="standard:max-line-length" />
+        <error line="3019" column="141" source="standard:max-line-length" />
+        <error line="3110" column="141" source="standard:max-line-length" />
+        <error line="3247" column="141" source="standard:max-line-length" />
+        <error line="3250" column="141" source="standard:max-line-length" />
+        <error line="3277" column="141" source="standard:max-line-length" />
+        <error line="3296" column="141" source="standard:max-line-length" />
+        <error line="3378" column="141" source="standard:max-line-length" />
+        <error line="3464" column="141" source="standard:max-line-length" />
+        <error line="3534" column="141" source="standard:max-line-length" />
+        <error line="3640" column="141" source="standard:max-line-length" />
+        <error line="3718" column="141" source="standard:max-line-length" />
+        <error line="3733" column="141" source="standard:max-line-length" />
+        <error line="3767" column="141" source="standard:max-line-length" />
+        <error line="3787" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/place/RouteTopCard.kt">
+        <error line="104" column="141" source="standard:max-line-length" />
+        <error line="141" column="141" source="standard:max-line-length" />
+        <error line="236" column="141" source="standard:max-line-length" />
+        <error line="237" column="141" source="standard:max-line-length" />
+        <error line="239" column="141" source="standard:max-line-length" />
+        <error line="257" column="141" source="standard:max-line-length" />
+        <error line="403" column="141" source="standard:max-line-length" />
+        <error line="404" column="141" source="standard:max-line-length" />
+        <error line="494" column="141" source="standard:max-line-length" />
+        <error line="534" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/place/StopsEditor.kt">
+        <error line="134" column="141" source="standard:max-line-length" />
+        <error line="188" column="141" source="standard:max-line-length" />
+        <error line="189" column="141" source="standard:max-line-length" />
+        <error line="194" column="141" source="standard:max-line-length" />
+        <error line="201" column="141" source="standard:max-line-length" />
+        <error line="229" column="141" source="standard:max-line-length" />
+        <error line="308" column="141" source="standard:max-line-length" />
+        <error line="321" column="141" source="standard:max-line-length" />
+        <error line="326" column="141" source="standard:max-line-length" />
+        <error line="341" column="141" source="standard:max-line-length" />
+        <error line="342" column="141" source="standard:max-line-length" />
+        <error line="347" column="141" source="standard:max-line-length" />
+        <error line="401" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/search/SearchBar.kt">
+        <error line="3" column="1" source="standard:import-ordering" />
+        <error line="123" column="141" source="standard:max-line-length" />
+        <error line="125" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/settings/SettingsComponents.kt">
+        <error line="73" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/settings/SettingsRoutes.kt">
+        <error line="1" column="1" source="standard:filename" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/settings/sections/MovedGroups.kt">
+        <error line="69" column="141" source="standard:max-line-length" />
+        <error line="74" column="141" source="standard:max-line-length" />
+        <error line="82" column="141" source="standard:max-line-length" />
+        <error line="85" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/settings/sections/OfflineSettings.kt">
+        <error line="156" column="141" source="standard:max-line-length" />
+        <error line="167" column="141" source="standard:max-line-length" />
+        <error line="186" column="141" source="standard:max-line-length" />
+        <error line="190" column="141" source="standard:max-line-length" />
+        <error line="226" column="141" source="standard:max-line-length" />
+        <error line="283" column="141" source="standard:max-line-length" />
+        <error line="289" column="141" source="standard:max-line-length" />
+        <error line="297" column="141" source="standard:max-line-length" />
+        <error line="337" column="141" source="standard:max-line-length" />
+        <error line="340" column="141" source="standard:max-line-length" />
+        <error line="354" column="141" source="standard:max-line-length" />
+        <error line="380" column="141" source="standard:max-line-length" />
+        <error line="411" column="141" source="standard:max-line-length" />
+        <error line="445" column="141" source="standard:max-line-length" />
+        <error line="447" column="141" source="standard:max-line-length" />
+        <error line="499" column="141" source="standard:max-line-length" />
+        <error line="508" column="141" source="standard:max-line-length" />
+        <error line="512" column="141" source="standard:max-line-length" />
+        <error line="514" column="141" source="standard:max-line-length" />
+        <error line="515" column="141" source="standard:max-line-length" />
+        <error line="523" column="141" source="standard:max-line-length" />
+        <error line="525" column="141" source="standard:max-line-length" />
+        <error line="613" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/settings/sections/SavedPlacesSettings.kt">
+        <error line="75" column="141" source="standard:max-line-length" />
+        <error line="105" column="141" source="standard:max-line-length" />
+        <error line="125" column="141" source="standard:max-line-length" />
+        <error line="147" column="141" source="standard:max-line-length" />
+        <error line="251" column="141" source="standard:max-line-length" />
+        <error line="254" column="141" source="standard:max-line-length" />
+        <error line="257" column="141" source="standard:max-line-length" />
+        <error line="261" column="141" source="standard:max-line-length" />
+        <error line="268" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/settings/sections/VoiceSettings.kt">
+        <error line="132" column="141" source="standard:max-line-length" />
+        <error line="138" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/ui/theme/AppTheme.kt">
+        <error line="133" column="141" source="standard:max-line-length" />
+        <error line="149" column="141" source="standard:max-line-length" />
+        <error line="159" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/web/HiddenWebView.kt">
+        <error line="121" column="141" source="standard:max-line-length" />
+        <error line="145" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/web/ReviewsPanel.kt">
+        <error line="30" column="1" source="standard:kdoc" />
+        <error line="171" column="1" source="standard:kdoc" />
+        <error line="429" column="141" source="standard:max-line-length" />
+        <error line="444" column="141" source="standard:max-line-length" />
+        <error line="448" column="141" source="standard:max-line-length" />
+        <error line="506" column="141" source="standard:max-line-length" />
+        <error line="536" column="141" source="standard:max-line-length" />
+        <error line="542" column="1" source="standard:kdoc" />
+        <error line="591" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/web/WebProxy.kt">
+        <error line="118" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/web/WebReviewsFetcher.kt">
+        <error line="115" column="141" source="standard:max-line-length" />
+        <error line="183" column="141" source="standard:max-line-length" />
+        <error line="202" column="5" source="standard:kdoc" />
+        <error line="506" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/web/WebStreamProxy.kt">
+        <error line="92" column="141" source="standard:max-line-length" />
+        <error line="118" column="141" source="standard:max-line-length" />
+    </file>
+    <file name="src/main/java/com/lampp/nmaxconnect/feature/map/web/WebViewIdentity.kt">
+        <error line="65" column="141" source="standard:max-line-length" />
     </file>
     <file name="src/main/java/com/lampp/nmaxconnect/ui/theme/Motion.kt">
         <error line="1" column="1" source="standard:filename" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/ui/theme/Shape.kt">
-        <error line="42" column="54" source="standard:function-expression-body" />
-        <error line="50" column="1" source="standard:final-newline" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/ui/theme/Theme.kt">
-        <error line="117" column="36" source="standard:trailing-comma-on-declaration-site" />
-        <error line="134" column="1" source="standard:final-newline" />
-    </file>
-    <file name="src/main/java/com/lampp/nmaxconnect/ui/theme/Type.kt">
-        <error line="95" column="1" source="standard:final-newline" />
-    </file>
-    <file name="src/test/java/com/lampp/nmaxconnect/ExampleUnitTest.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="5" column="1" source="standard:no-wildcard-imports" />
-        <error line="17" column="1" source="standard:final-newline" />
-    </file>
-    <file name="src/test/java/com/lampp/nmaxconnect/core/bike/ccu/CcuSessionTest.kt">
-        <error line="77" column="141" source="standard:max-line-length" />
-        <error line="105" column="141" source="standard:max-line-length" />
-    </file>
-    <file name="src/test/java/com/lampp/nmaxconnect/core/bike/tft/TftSessionTest.kt">
-        <error line="76" column="141" source="standard:max-line-length" />
-        <error line="92" column="22" source="standard:wrapping" />
-        <error line="92" column="81" source="standard:wrapping" />
-        <error line="94" column="9" source="standard:wrapping" />
-    </file>
-    <file name="src/test/java/com/lampp/nmaxconnect/core/navigation/NavigationTest.kt">
-        <error line="102" column="141" source="standard:max-line-length" />
-        <error line="125" column="22" source="standard:wrapping" />
-        <error line="126" column="107" source="standard:wrapping" />
-        <error line="127" column="22" source="standard:wrapping" />
-        <error line="128" column="107" source="standard:wrapping" />
-    </file>
-    <file name="src/test/java/com/lampp/nmaxconnect/feature/navigate/NavigateViewModelTest.kt">
-        <error line="3" column="1" source="standard:import-ordering" />
-        <error line="86" column="36" source="standard:wrapping" />
-        <error line="86" column="79" source="standard:wrapping" />
-        <error line="89" column="11" source="standard:wrapping" />
-        <error line="89" column="20" source="standard:wrapping" />
-        <error line="220" column="48" source="standard:function-start-of-body-spacing" />
-        <error line="220" column="48" source="standard:op-spacing" />
     </file>
 </baseline>

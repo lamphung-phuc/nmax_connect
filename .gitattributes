@@ -1,3 +1,6 @@
+# Everything is LF in the repo and in the working tree, whatever core.autocrlf says.
+* text=auto eol=lf
 # Hooks run under sh; CRLF breaks the shebang on Windows checkouts.
 .githooks/* text eol=lf
 gradlew text eol=lf
+*.sh text eol=lf

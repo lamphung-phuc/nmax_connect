@@ -2,7 +2,9 @@ package com.lampp.nmaxconnect.feature.debug
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
@@ -28,13 +30,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.PreviewLightDark
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +48,7 @@ import com.lampp.nmaxconnect.core.bike.BikeLinkState
 import com.lampp.nmaxconnect.core.bike.BondedBike
 import com.lampp.nmaxconnect.core.bike.hasBluetoothPermission
 import com.lampp.nmaxconnect.core.protocol.tft.DisplayModel
+import com.lampp.nmaxconnect.core.protocol.tft.ImageType
 import com.lampp.nmaxconnect.ui.components.AppScaffold
 import com.lampp.nmaxconnect.ui.components.HelpSection
 import com.lampp.nmaxconnect.ui.components.HelpSheet
@@ -166,6 +172,45 @@ private fun LazyListScope.linkSection(uiState: DebugLinkUiState, onAction: (Debu
     }
 }
 
+@Composable
+private fun <T> ChoiceRow(choices: List<Pair<T, Int>>, selected: T, top: Dp, onSelect: (T) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = top)) {
+        choices.forEachIndexed { index, (value, label) ->
+            SegmentedButton(
+                selected = selected == value,
+                onClick = { onSelect(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, choices.size),
+            ) { Text(stringResource(label)) }
+        }
+    }
+}
+
+/** The last frame sent, with the dash's zoom presses flashed over it (whatever frame type is picked). */
+@Composable
+private fun FramePreview(frame: ImageBitmap, zoomPress: Int) {
+    Box(Modifier.padding(horizontal = 16.dp), contentAlignment = Alignment.Center) {
+        Image(
+            bitmap = frame,
+            contentDescription = stringResource(R.string.debug_preview_cd),
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(frame.width.toFloat() / frame.height)
+                .clip(MaterialTheme.shapes.medium),
+        )
+        if (zoomPress != 0) {
+            Text(
+                stringResource(if (zoomPress > 0) R.string.debug_zoom_in else R.string.debug_zoom_out),
+                style = MaterialTheme.typography.headlineMedium,
+                color = MaterialTheme.colorScheme.inverseOnSurface,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.inverseSurface)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+    }
+}
+
 private fun LazyListScope.streamSection(uiState: DebugLinkUiState, onAction: (DebugLinkUiAction) -> Unit) {
     sectionHeader(R.string.debug_section_stream)
     item {
@@ -173,44 +218,35 @@ private fun LazyListScope.streamSection(uiState: DebugLinkUiState, onAction: (De
             val sources = listOf(
                 StreamSource.OFF to R.string.debug_source_off,
                 StreamSource.TEST_PATTERN to R.string.debug_source_pattern,
-                StreamSource.VIETMAP to R.string.debug_source_vietmap,
+                StreamSource.MAP to R.string.debug_source_map,
             )
-            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
-                sources.forEachIndexed { index, (source, label) ->
-                    SegmentedButton(
-                        selected = uiState.source == source,
-                        onClick = { onAction(DebugLinkUiAction.SelectSource(source)) },
-                        enabled = source != StreamSource.VIETMAP || uiState.vietMapAvailable,
-                        shape = SegmentedButtonDefaults.itemShape(index, sources.size),
-                    ) { Text(stringResource(label)) }
-                }
-            }
+            ChoiceRow(sources, uiState.source, top = 16.dp) { onAction(DebugLinkUiAction.SelectSource(it)) }
+            val types = listOf(
+                ImageType.NAVIGATION_EXPANDED to R.string.debug_type_full,
+                ImageType.NAVIGATION to R.string.debug_type_nav,
+                ImageType.JUNCTION_VIEW to R.string.debug_type_junction,
+                ImageType.OTHER to R.string.debug_type_other,
+            )
+            ChoiceRow(types, uiState.imageType, top = 8.dp) { onAction(DebugLinkUiAction.SelectImageType(it)) }
+            val navStatuses = listOf(false to R.string.debug_nav_status_0, true to R.string.debug_nav_status_1)
+            ChoiceRow(navStatuses, uiState.navStatus, top = 8.dp) { onAction(DebugLinkUiAction.SelectNavStatus(it)) }
+            FpsTuningRows(uiState.tuning) { onAction(DebugLinkUiAction.Tune(it)) }
             ListItem(
                 headlineContent = {
                     Text(
-                        stringResource(if (uiState.vietMapAvailable) R.string.debug_stream_hint else R.string.debug_no_tile_key),
+                        stringResource(R.string.debug_stream_hint),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 },
                 colors = transparentListItem(),
             )
-            uiState.preview?.let { frame ->
-                Image(
-                    bitmap = frame,
-                    contentDescription = stringResource(R.string.debug_preview_cd),
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxWidth()
-                        .aspectRatio(frame.width.toFloat() / frame.height)
-                        .clip(MaterialTheme.shapes.medium),
-                )
-            }
+            uiState.preview?.let { FramePreview(it, uiState.zoomPress) }
             val s = uiState.stats
             ListItem(
                 headlineContent = {
                     Text(
-                        stringResource(R.string.debug_stats, s.framesSent, s.fps, s.lastAckMs, s.lastFrameBytes / 1024),
+                        stringResource(R.string.debug_stats, s.framesSent, s.fps, s.frameBytes / 1024, s.encodeMs, s.writeMs, s.ackMs),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 },
@@ -218,6 +254,25 @@ private fun LazyListScope.streamSection(uiState: DebugLinkUiState, onAction: (De
             )
         }
     }
+}
+
+/** FPS experiments: JPEG quality (write time), encode during the ACK wait, frames in flight, message 16. */
+@Composable
+private fun FpsTuningRows(tuning: FpsTuning, onTune: (FpsTuning) -> Unit) {
+    val qualities = listOf(
+        30 to R.string.debug_quality_30,
+        40 to R.string.debug_quality_40,
+        55 to R.string.debug_quality_55,
+        70 to R.string.debug_quality_70,
+        85 to R.string.debug_quality_85,
+    )
+    ChoiceRow(qualities, tuning.quality, top = 8.dp) { onTune(tuning.copy(quality = it)) }
+    val encodes = listOf(false to R.string.debug_encode_after, true to R.string.debug_encode_during)
+    ChoiceRow(encodes, tuning.preEncode, top = 8.dp) { onTune(tuning.copy(preEncode = it)) }
+    val inFlight = listOf(1 to R.string.debug_in_flight_1, 2 to R.string.debug_in_flight_2)
+    ChoiceRow(inFlight, tuning.inFlight, top = 8.dp) { onTune(tuning.copy(inFlight = it)) }
+    val timeout = listOf(false to R.string.debug_timeout_off, true to R.string.debug_timeout_on)
+    ChoiceRow(timeout, tuning.sendTimeout, top = 8.dp) { onTune(tuning.copy(sendTimeout = it)) }
 }
 
 private fun LazyListScope.eventsSection(log: List<String>) {
@@ -271,9 +326,8 @@ private fun DebugLinkScreenPreview() {
                 bondedBikes = listOf(BondedBike("NMAX 155", "00:11:22:33:44:55"), BondedBike("Pixel Buds", "AA:BB:CC:DD:EE:FF")),
                 selectedMac = "00:11:22:33:44:55",
                 link = BikeLinkState.Ready(DisplayModel.IMWW23, streaming = true),
-                source = StreamSource.VIETMAP,
-                vietMapAvailable = true,
-                stats = StreamStats(framesSent = 412, lastAckMs = 96, fps = 9f, lastFrameBytes = 18_432),
+                source = StreamSource.MAP,
+                stats = StreamStats(framesSent = 412, fps = 9f, encodeMs = 14, writeMs = 62, ackMs = 34, frameBytes = 18_432),
                 log = listOf(
                     "21:04:12 ← StartContent(content=NAVI_IMAGE)",
                     "21:04:11 link: Ready",

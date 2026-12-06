@@ -3,23 +3,52 @@ package com.lampp.nmaxconnect.core.navigation
 import com.lampp.nmaxconnect.core.location.GeoPoint
 import com.lampp.nmaxconnect.core.protocol.tft.NaviLiteDecoder
 import com.lampp.nmaxconnect.core.protocol.tft.TftService
-import com.lampp.nmaxconnect.core.vietmap.RouteResponseDto
-import com.lampp.nmaxconnect.core.vietmap.toRoutes
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.time.ZoneOffset
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** Uses a real Route v4 response (Bến Thành → Công xã Paris, via the proxy) as fixture. */
+// The fixture's shape: an instruction list over a line, like any router's.
+@Serializable private data class FixtureResponse(val paths: List<FixturePath>)
+
+@Serializable private data class FixturePath(
+    val distance: Double,
+    val time: Long,
+    val points: FixtureLine,
+    val instructions: List<FixtureInstruction>,
+)
+
+@Serializable private data class FixtureLine(val coordinates: List<List<Double>>)
+
+@Serializable private data class FixtureInstruction(
+    val distance: Double = 0.0,
+    val sign: Int = 0,
+    val text: String = "",
+    val time: Long = 0,
+    @SerialName("street_name") val street: String? = null,
+)
+
+/** Uses a real route (Bến Thành → Công xã Paris) as fixture. */
 class NavigationTest {
 
     private val route: Route = javaClass.getResource("/route_ben_thanh.json")!!.readText()
-        .let { Json { ignoreUnknownKeys = true }.decodeFromString<RouteResponseDto>(it) }
-        .toRoutes().first()
+        .let { Json { ignoreUnknownKeys = true }.decodeFromString<FixtureResponse>(it) }
+        .paths.first().let { path ->
+            Route.of(
+                geometry = path.points.coordinates.map { GeoPoint(lat = it[1], lng = it[0]) },
+                distanceMeters = path.distance,
+                timeMs = path.time,
+                instructions = path.instructions.map {
+                    RawInstruction(it.sign, it.text, it.street.orEmpty(), it.distance, it.time)
+                },
+            )
+        }
 
     /** Point [meters] along the route geometry. */
     private fun pointAt(meters: Double): GeoPoint {
@@ -40,28 +69,6 @@ class NavigationTest {
         assertEquals(1.8 + 141 + 183, route.maneuvers[3].atMeters, 1.0)
     }
 
-    /** Live `alternative=true&annotations=congestion` response (Bến Thành → Tân Định area): 3 paths. */
-    @Test fun parsesAlternativesWithCongestion() {
-        val routes = javaClass.getResource("/route_alternatives.json")!!.readText()
-            .let { Json { ignoreUnknownKeys = true }.decodeFromString<RouteResponseDto>(it) }
-            .toRoutes()
-        assertEquals(listOf(5390.0, 6040.0, 5659.5), routes.map { it.distanceMeters })
-        routes.forEach { r ->
-            assertTrue(r.traffic.isNotEmpty())
-            assertTrue(r.traffic.all { it.first <= it.last && it.last < r.geometry.size })
-            assertTrue(r.trafficShare(Congestion.LOW) > 0.99) // spans cover the whole line
-            assertTrue(r.trafficShare(Congestion.SEVERE) <= r.trafficShare(Congestion.HEAVY))
-        }
-        assertEquals(Congestion.HEAVY, routes[0].traffic[2].level) // {"value":"heavy","first":2,"last":5}
-    }
-
-    @Test fun trafficShareIsLengthWeighted() {
-        val line = listOf(GeoPoint(10.0, 106.0), GeoPoint(10.001, 106.0), GeoPoint(10.004, 106.0)) // ~111 m + ~333 m
-        val r = Route.of(line, 444.0, 60_000, emptyList(), traffic = listOf(TrafficSpan(1, 2, Congestion.HEAVY)))
-        assertEquals(0.75, r.trafficShare(Congestion.HEAVY), 0.01)
-        assertEquals(0.0, r.trafficShare(Congestion.SEVERE), 0.0)
-    }
-
     @Test fun progressAlongTheRoute() {
         val engine = NavigationEngine(route)
         // 100 m into the "turn right onto Nguyễn An Ninh" leg (starts at 1.8 m, 141 m long)
@@ -73,14 +80,6 @@ class NavigationTest {
         assertTrue(p.offsetMeters < 1)
         assertFalse(p.offRoute)
         assertFalse(p.arrived)
-    }
-
-    @Test fun aheadOfDropsThePassedLine() {
-        val p = NavigationEngine(route).update(Fix(pointAt(300.0), timeMs = 0))
-        val ahead = route.aheadOf(p)
-        assertEquals(p.snapped, ahead.first())
-        assertEquals(route.geometry.last(), ahead.last())
-        assertEquals(route.cumulative.count { it > 300.0 } + 1, ahead.size)
     }
 
     @Test fun offRouteOnlyAfterStayingAwayLongEnough() {
@@ -115,6 +114,12 @@ class NavigationTest {
         repeat(5) { i -> assertFalse(engine.update(Fix(beside(15.0), bearing = 5f, timeMs = i * 1_000L, speedMps = 5f)).offRoute) }
     }
 
+    @Test fun roadBearingIgnoresTheGpsBearing() {
+        val p = NavigationEngine(northRoad).update(Fix(beside(5.0), bearing = 40f, timeMs = 0, speedMps = 0.5f))
+        assertEquals(0.0, p.roadBearing!!, 1.0)
+        assertEquals(106.0, p.snapped.lng, 1e-9)
+    }
+
     @Test fun headingIsIgnoredWhenSlowOrInaccurate() {
         val slow = NavigationEngine(northRoad)
         repeat(2) { i -> assertFalse(slow.update(Fix(beside(15.0), bearing = 90f, timeMs = i * 1_000L, speedMps = 1f)).offRoute) }
@@ -137,42 +142,6 @@ class NavigationTest {
         assertTrue(engine.update(Fix(GeoPoint(10.0053, 106.0), bearing = 0f, timeMs = 1_000, speedMps = 5f)).offRoute)
     }
 
-    @Test fun reroutePacerBacksOffAndRetriesFailuresSoon() {
-        val pacer = ReroutePacer(maxPerMinute = 3)
-
-        // A moving bike: each reroute is asked 100 m further on (0.0009° of latitude ≈ 100 m).
-        fun at(ms: Long) = GeoPoint(10.0 + ms / 1_000 * 0.0009, 106.0)
-        assertTrue(pacer.canReroute(0, at(0)))
-        pacer.onAttempt(0, succeeded = true, at(0))
-        assertFalse(pacer.canReroute(2_999, at(2_999)))
-        assertTrue(pacer.canReroute(3_000, at(3_000)))
-        pacer.onAttempt(3_000, succeeded = true, at(3_000))
-        assertFalse(pacer.canReroute(8_999, at(8_999)))
-        assertTrue(pacer.canReroute(9_000, at(9_000)))
-        pacer.onAttempt(9_000, succeeded = false, at(9_000))
-        assertTrue("a failure retries after 2 s", pacer.canReroute(11_000, at(11_000)))
-        pacer.onAttempt(11_000, succeeded = false, at(11_000))
-        assertFalse("then 4 s", pacer.canReroute(14_999, at(14_999)))
-        assertTrue(pacer.canReroute(15_000, at(15_000)))
-        pacer.onAttempt(15_000, succeeded = true, at(15_000))
-        assertFalse("cap of 3 routes a minute; failures don't count", pacer.canReroute(40_000, at(40_000)))
-        assertTrue("quiet minute: immediate again", pacer.canReroute(75_000, at(75_000)))
-    }
-
-    @Test fun reroutePacerWaitsForAParkedBikeToMove() {
-        val pacer = ReroutePacer()
-        val parked = GeoPoint(10.0, 106.0)
-        assertTrue("first reroute goes at once", pacer.canReroute(0, parked))
-        pacer.onAttempt(0, succeeded = true, parked)
-        val drift = GeoPoint(10.0002, 106.0) // ~22 m of GPS wander
-        for (ms in 3_000L..3_600_000L step 3_000) assertFalse("parked an hour: no more reroutes", pacer.canReroute(ms, drift))
-        assertTrue("rode off ~33 m", pacer.canReroute(3_603_000, GeoPoint(10.0003, 106.0)))
-
-        val failing = ReroutePacer()
-        failing.onAttempt(0, succeeded = false, parked)
-        assertTrue("a failed reroute still retries in place", failing.canReroute(2_000, parked))
-    }
-
     @Test fun arrivesNearTheEnd() {
         val engine = NavigationEngine(route)
         assertTrue(engine.update(Fix(pointAt(route.geometryLength - 10), timeMs = 0)).arrived)
@@ -184,7 +153,7 @@ class NavigationTest {
             listOf(32, 34, 6, 8, 7, 35, 33, 0, 0, 14),
             listOf(-3, -2, -1, 0, 1, 2, 3, 4, 5, 6).map { TurnIcons.forManeuver(m(it)) },
         )
-        assertEquals(36, TurnIcons.forManeuver(m(-2, "Quay đầu tại Lê Lợi")))
+        assertEquals(36, TurnIcons.forManeuver(m(Maneuver.SIGN_U_TURN, "Quay đầu tại Lê Lợi")))
     }
 
     @Test fun dashDistanceRoundsLikeADash() {
@@ -197,8 +166,10 @@ class NavigationTest {
         val mapper = DashNavMapper(ZoneOffset.ofHours(7))
         val engine = NavigationEngine(route)
         val first = mapper.update(engine.update(Fix(pointAt(101.8), timeMs = 0)), nowMs = 0)
+        // No current road name (3): routes can label a whole instruction with its first street, so DashStreamer sends
+        // the road actually under the rider, from the map tiles.
         assertEquals(
-            listOf(TftService.NAVIGATION_STATUS, TftService.NEXT_TURN_DIST, TftService.ETA, TftService.CUR_ROAD_NAME),
+            listOf(TftService.NAVIGATION_STATUS, TftService.NEXT_TURN_DIST, TftService.ETA),
             first.map(::service),
         )
         // Next turn is "turn right onto Trương Định" → icon 35, 40 m
@@ -216,9 +187,24 @@ class NavigationTest {
             mapper.update(engine.update(Fix(pointAt(121.8), timeMs = 2_000)), nowMs = 2_000).map(::service),
         )
 
+        assertEquals(
+            "the dash's nav mode switched on: status, then turn and ETA again",
+            listOf(TftService.NAVIGATION_STATUS, TftService.NEXT_TURN_DIST, TftService.ETA),
+            mapper.update(engine.update(Fix(pointAt(121.8), timeMs = 3_000)), nowMs = 3_000, dashNavMode = true).map(::service),
+        )
+
         assertEquals(listOf(TftService.NAVIGATION_STATUS), mapper.stop().map(::service))
         assertEquals(emptyList<Int>(), mapper.stop().map(::service))
     }
 
     private fun service(packet: ByteArray) = packet[6].toInt() and 0xFF
+
+    @Test fun pinArrivesOnlyAtTheRouteEndOrOffTheLine() {
+        assertTrue(arrivedAtPin(toPinMeters = 8.0, remainingMeters = 5.0, offLineMeters = 2.0))
+        // Across the road from home, the U-turn 30 m on still ahead.
+        assertFalse(arrivedAtPin(toPinMeters = 8.0, remainingMeters = 65.0, offLineMeters = 3.0))
+        // Down an alley the route never enters.
+        assertTrue(arrivedAtPin(toPinMeters = 8.0, remainingMeters = 65.0, offLineMeters = 40.0))
+        assertFalse(arrivedAtPin(toPinMeters = 15.0, remainingMeters = 0.0, offLineMeters = 0.0))
+    }
 }

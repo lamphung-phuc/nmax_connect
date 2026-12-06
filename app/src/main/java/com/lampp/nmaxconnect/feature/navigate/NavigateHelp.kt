@@ -12,12 +12,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.AltRoute
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Cast
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Navigation
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.Route
 import androidx.compose.material.icons.filled.Search
@@ -76,6 +78,17 @@ val navigateHelpTopics = listOf(
         pages = listOf(
             HelpPage(R.string.help_nav_turns, listOf(R.string.help_nav_turns_1, R.string.help_nav_turns_2)) { BannerSample() },
             HelpPage(R.string.help_nav_stop, listOf(R.string.help_nav_stop_1, R.string.help_nav_stop_2)) { TripSample() },
+        ),
+    ),
+    HelpTopic(
+        title = R.string.help_nav_auto,
+        summary = R.string.help_nav_auto_summary,
+        icon = Icons.Filled.TwoWheeler,
+        pages = listOf(
+            HelpPage(
+                R.string.help_nav_auto_page,
+                listOf(R.string.help_nav_auto_1, R.string.help_nav_auto_2, R.string.help_nav_auto_3, R.string.help_nav_auto_4),
+            ) { AutoDashSample() },
         ),
     ),
 )
@@ -276,5 +289,90 @@ private fun TripSample() {
             }
         }
         Marked(2) { RoundIcon(Icons.AutoMirrored.Filled.AltRoute) }
+    }
+}
+
+@Composable
+private fun AutoDashSample() {
+    val waze = stringResource(R.string.nav_dash_app_waze)
+    val gmaps = stringResource(R.string.nav_dash_app_gmaps)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Marked(1) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SamplePill(
+                    icon = Icons.Filled.TwoWheeler,
+                    text = stringResource(R.string.nav_dash_auto_on_dash, waze),
+                    container = MaterialTheme.colorScheme.primary,
+                    content = MaterialTheme.colorScheme.onPrimary,
+                )
+                SamplePill(
+                    icon = Icons.AutoMirrored.Filled.OpenInNew,
+                    text = stringResource(R.string.nav_dash_app_open, gmaps),
+                    container = MaterialTheme.colorScheme.secondaryContainer,
+                    content = MaterialTheme.colorScheme.onSecondaryContainer,
+                )
+            }
+        }
+        Marked(2) {
+            MapStrip {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Filled.Map, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text(stringResource(R.string.settings_dash_map_osm), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        Marked(3) {
+            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceBright) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(Icons.Filled.Home, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text(stringResource(R.string.navigate_home), style = MaterialTheme.typography.labelLarge)
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Text(waze, style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+        Marked(4) {
+            Surface(
+                shape = MaterialTheme.shapes.medium,
+                color = MaterialTheme.colorScheme.surfaceBright,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.Notifications,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Text(stringResource(R.string.bike_link_other_nav_title, gmaps), style = MaterialTheme.typography.labelLarge)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SamplePill(icon: ImageVector, text: String, container: Color, content: Color) {
+    Surface(shape = CircleShape, color = container, contentColor = content, modifier = Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+            Text(text, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }

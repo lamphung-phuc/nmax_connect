@@ -4,8 +4,9 @@ import android.util.Log
 import com.lampp.nmaxconnect.core.bike.BikeLinkRepository
 import com.lampp.nmaxconnect.core.location.GeoPoint
 import com.lampp.nmaxconnect.core.location.LocationSource
+import com.lampp.nmaxconnect.core.map.DashAppTrips
 import com.lampp.nmaxconnect.core.map.DashStreamer
-import com.lampp.nmaxconnect.core.navigation.NavState
+import com.lampp.nmaxconnect.core.navigation.MapBikeBridge
 import com.lampp.nmaxconnect.core.navigation.Navigator
 import com.lampp.nmaxconnect.core.navigation.dashDistance
 import com.lampp.nmaxconnect.core.navigation.haversine
@@ -16,16 +17,12 @@ import com.lampp.nmaxconnect.core.protocol.tft.PoiDirection
 import com.lampp.nmaxconnect.core.protocol.tft.PoiList
 import com.lampp.nmaxconnect.core.protocol.tft.TftEvent
 import com.lampp.nmaxconnect.core.protocol.tft.TftMessages
-import com.lampp.nmaxconnect.core.vietmap.PlaceSearchApi
-import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
@@ -40,17 +37,18 @@ import kotlinx.coroutines.launch
 /**
  * The dash's own destination menu, like Garmin StreetCross (docs/bike-protocol.md §4.4): Home/Work
  * (10/11, 53/54) mirror the app's saved Home/Work, Favourites (55[3]) the app's favorites, Gas stations
- * (55[4]) VietMap POIs within 5 km. Picking an entry (48) or Home/Work routes there and starts guidance;
+ * (55[4]) currently returns an empty list. Picking an entry (48) or Home/Work routes there and starts guidance;
  * Stop route (49) ends it.
  */
 @Singleton
 class DashPlaces @Inject constructor(
     private val bikeLink: BikeLinkRepository,
     private val places: PlacesRepository,
-    private val search: PlaceSearchApi,
     private val location: LocationSource,
     private val navigator: Navigator,
     private val streamer: DashStreamer,
+    private val bridge: MapBikeBridge,
+    private val dashAppTrips: DashAppTrips,
 ) {
     /** Lists last sent, by listIdx; alternating 0/1 so a pick from the previous list still resolves. */
     private val lists = arrayOfNulls<List<SavedPlace>>(2)
@@ -58,7 +56,7 @@ class DashPlaces @Inject constructor(
 
     suspend fun run() = coroutineScope {
         launch { syncHomeWork() }
-        // Only menu events reach collectLatest: frame ACKs must not cancel a gas lookup or a pending route.
+        // Only menu events reach collectLatest: frame ACKs must not cancel a pending route.
         bikeLink.events.mapNotNull(::actionFor).collectLatest { it() }
     }
 
@@ -69,7 +67,7 @@ class DashPlaces @Inject constructor(
         TftEvent.StopRoute -> { { navigator.stop() } }
         is TftEvent.StartContent -> when (e.content) {
             ContentType.FAVORITE_LIST -> { { sendList(PoiList.FAVORITES) { places.places.first().favorites } } }
-            ContentType.STATIONS_LIST -> { { sendList(PoiList.GAS_STATIONS, ::gasStations) } }
+            ContentType.STATIONS_LIST -> { { sendList(PoiList.GAS_STATIONS) { emptyList() } } }
             else -> null
         }
         else -> null
@@ -96,26 +94,9 @@ class DashPlaces @Inject constructor(
         session.trySend(poiPackets(list, index, items, here, streamer.heading))
     }
 
-    /** Each station costs one Place v4 call for its coordinates, so the list is capped at [MAX_GAS]. */
-    private suspend fun gasStations(here: GeoPoint?): List<SavedPlace> {
-        if (here == null || !search.isConfigured) return emptyList()
-        return try {
-            coroutineScope {
-                search.gasStations(here, GAS_RADIUS_M).take(MAX_GAS).map { s ->
-                    async { search.place(s.refId).let { SavedPlace(s.name, s.address, GeoPoint(it.lat, it.lng)) } }
-                }.awaitAll()
-            }
-        } catch (e: IOException) {
-            Log.w(TAG, "gas station search failed", e)
-            emptyList()
-        }
-    }
-
-    /** Same path as the app's Navigate button: route preview, then start guidance on the recommended route. */
+    /** Google Maps NMAX / Waze NMAX takes the trip when it draws the dash, else the Navigate tab (opened if need be). */
     private suspend fun navigate(place: SavedPlace) {
-        navigator.preview(place)
-        val s = navigator.state.first { it !is NavState.Routing }
-        if (s is NavState.Preview && s.destination == place) navigator.start()
+        if (!dashAppTrips.navigate(place.point.lat, place.point.lng)) bridge.startFromDash(place)
     }
 
     private suspend fun TftSession.trySend(packets: List<ByteArray>) =
@@ -124,8 +105,6 @@ class DashPlaces @Inject constructor(
     companion object {
         private const val TAG = "DashPlaces"
         const val MAX_ITEMS = 30
-        const val MAX_GAS = 10
-        const val GAS_RADIUS_M = 5_000
 
         /** Header (7/8) then one item (98/99) per place; distance and arrow from [here], relative to [headingDeg]. */
         fun poiPackets(list: PoiList, listIndex: Int, items: List<SavedPlace>, here: GeoPoint?, headingDeg: Double): List<ByteArray> =

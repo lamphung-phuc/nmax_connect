@@ -71,6 +71,8 @@ class TftSessionTest {
         fun sendValue(frame: Int, service: Int, v: Int) =
             send(frame, service, PayloadType.VALUE, byteArrayOf(v.toByte(), (v shr 8).toByte()))
 
+        fun sentNothingFor(ms: Long) = fromPhone.poll(ms, TimeUnit.MILLISECONDS) == null
+
         fun expect(vararg services: Int): List<NaviLitePacket> = services.map { want ->
             val p = fromPhone.poll(2, TimeUnit.SECONDS) ?: error("phone sent nothing, wanted $want")
             assertEquals("service", want, p.service)
@@ -129,6 +131,24 @@ class TftSessionTest {
         reader.cancelAndJoin()
     }
 
+    @Test fun secondAuthAckKeepsTheVideoRequest() = runBlocking {
+        val tft = FakeTft()
+        val session = TftSession(tft.input, tft.output, Dispatchers.IO)
+        val reader = launch(Dispatchers.IO) { session.run() }
+        tft.authenticate()
+        tft.sendValue(FrameType.MOBILE_REQUEST, TftService.START_CONTENT, 1)
+        withTimeout(2_000) { session.state.first { (it as? TftLinkState.Ready)?.streaming == true } }
+
+        tft.sendValue(FrameType.MOBILE_UPDATE, TftService.AUTH_ACK, 1)
+        tft.expect(
+            TftService.NAVIGATION_STATUS, TftService.HOME_SETTING, TftService.OFFICE_SETTING, TftService.GPS_STATUS,
+            TftService.APP_SETTING, TftService.DAY_NIGHT_MODE, TftService.MAP_ZOOM_LEVEL,
+        )
+        assertEquals(TftLinkState.Ready(DisplayModel.IMWW23, streaming = true), session.state.value)
+
+        reader.cancelAndJoin()
+    }
+
     @Test fun stopContentReleasesPendingFrameAndRepliesImageStopped() = runBlocking {
         val tft = FakeTft()
         val session = TftSession(tft.input, tft.output, Dispatchers.IO)
@@ -142,6 +162,56 @@ class TftSessionTest {
         tft.sendValue(FrameType.MOBILE_REQUEST, TftService.STOP_CONTENT, 1)
         tft.expect(TftService.IMAGE_STOPPED)
         assertFalse(sent.await())
+
+        reader.cancelAndJoin()
+    }
+
+    @Test fun cancelledFrameStillHoldsTheDashUntilItsAck() = runBlocking {
+        val tft = FakeTft()
+        val session = TftSession(tft.input, tft.output, Dispatchers.IO)
+        val reader = launch(Dispatchers.IO) { session.run() }
+        tft.authenticate()
+        tft.sendValue(FrameType.MOBILE_REQUEST, TftService.START_CONTENT, 1)
+        withTimeout(2_000) { session.state.first { (it as? TftLinkState.Ready)?.streaming == true } }
+
+        val first = launch(Dispatchers.IO) { session.sendFrame(ByteArray(3000), ImageType.NAVIGATION) }
+        tft.expect(TftService.IMAGE_FRAME)
+        first.cancelAndJoin() // the dash map switched sources while frame 0 waited for its ACK
+
+        val second = async(Dispatchers.IO) { session.sendFrame(ByteArray(3000), ImageType.NAVIGATION) }
+        assertTrue("one frame in flight: frame 1 waits for frame 0's ACK", tft.sentNothingFor(300))
+        tft.sendValue(FrameType.MOBILE_UPDATE, TftService.IMAGE_ACK, 0)
+        assertEquals("frame 1", 1, tft.expect(TftService.IMAGE_FRAME).single().payload[1].toInt())
+        tft.sendValue(FrameType.MOBILE_UPDATE, TftService.IMAGE_ACK, 1)
+        assertTrue(second.await())
+
+        reader.cancelAndJoin()
+    }
+
+    @Test fun twoInFlightSendsTheSecondFrameBeforeTheFirstAck() = runBlocking {
+        val tft = FakeTft()
+        val session = TftSession(tft.input, tft.output, Dispatchers.IO)
+        val reader = launch(Dispatchers.IO) { session.run() }
+        tft.authenticate()
+        tft.sendValue(FrameType.MOBILE_REQUEST, TftService.START_CONTENT, 1)
+        withTimeout(2_000) { session.state.first { (it as? TftLinkState.Ready)?.streaming == true } }
+
+        assertTrue(session.sendFrame(ByteArray(3000), ImageType.NAVIGATION, inFlight = 2))
+        assertTrue(session.sendFrame(ByteArray(3000), ImageType.NAVIGATION, inFlight = 2))
+        assertEquals(1, tft.expect(TftService.IMAGE_FRAME, TftService.IMAGE_FRAME)[1].payload[1].toInt())
+        val third = async(Dispatchers.IO) { session.sendFrame(ByteArray(3000), ImageType.NAVIGATION, inFlight = 2) }
+        assertTrue("two in flight: frame 2 waits for frame 0's ACK", tft.sentNothingFor(300))
+        tft.sendValue(FrameType.MOBILE_UPDATE, TftService.IMAGE_ACK, 0)
+        assertEquals("frame 2", 2, tft.expect(TftService.IMAGE_FRAME).single().payload[1].toInt())
+        assertTrue(third.await())
+        // back to one in flight: waits out frames 1 and 2
+        val fourth = async(Dispatchers.IO) { session.sendFrame(ByteArray(3000), ImageType.NAVIGATION) }
+        tft.sendValue(FrameType.MOBILE_UPDATE, TftService.IMAGE_ACK, 1)
+        assertTrue(tft.sentNothingFor(300))
+        tft.sendValue(FrameType.MOBILE_UPDATE, TftService.IMAGE_ACK, 2)
+        assertEquals("frame 3", 3, tft.expect(TftService.IMAGE_FRAME).single().payload[1].toInt())
+        tft.sendValue(FrameType.MOBILE_UPDATE, TftService.IMAGE_ACK, 3)
+        assertTrue(fourth.await())
 
         reader.cancelAndJoin()
     }

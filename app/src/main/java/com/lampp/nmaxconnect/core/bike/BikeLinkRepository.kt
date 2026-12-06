@@ -2,6 +2,8 @@ package com.lampp.nmaxconnect.core.bike
 
 import android.bluetooth.BluetoothAdapter
 import android.content.Context
+import android.os.SystemClock
+import android.util.Log
 import com.lampp.nmaxconnect.core.bike.tft.TftConnector
 import com.lampp.nmaxconnect.core.bike.tft.TftLinkState
 import com.lampp.nmaxconnect.core.bike.tft.TftSession
@@ -17,6 +19,7 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -63,10 +66,30 @@ class BikeLinkRepository @Inject constructor(
     /** Bonded Yamaha CCUs only (`YCCU_`/`YSCCU_` + CCU id), for the bike pickers. */
     fun bondedCcus(): List<BondedBike> = bondedBikes().filter { CcuUuids.ccuIdFromBleName(it.name) != null }
 
-    /** Starts the foreground service that calls [run]. */
-    fun start(bikeMac: String) = BikeLinkService.start(context, bikeMac)
+    /** Starts the foreground service that calls [run]; [onScreen] false (the bike powering on) starts it without GPS. */
+    fun start(bikeMac: String, onScreen: Boolean = true) = BikeLinkService.start(context, bikeMac, onScreen)
 
     fun stop() = BikeLinkService.stop(context)
+
+    private val _bikeSeenAt = MutableStateFlow(0L)
+
+    /** Last sign of the bike (a connect request, its Bluetooth link coming up): restarts the auto-connect idle minute. */
+    val bikeSeenAt: StateFlow<Long> = _bikeSeenAt.asStateFlow()
+
+    fun bikeSeen() {
+        _bikeSeenAt.value = SystemClock.elapsedRealtime()
+    }
+
+    private val dialNow = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /**
+     * The bike is back while the link waits to retry: dial now, inside the running service. A new service start from
+     * the background would take away its location type, and the dash's GPS speed and map with it.
+     */
+    fun dialNow() {
+        bikeSeen()
+        dialNow.tryEmit(Unit)
+    }
 
     private val _state = MutableStateFlow<BikeLinkState>(BikeLinkState.Idle)
     val state: StateFlow<BikeLinkState> = _state.asStateFlow()
@@ -86,6 +109,7 @@ class BikeLinkRepository @Inject constructor(
                 { hasBluetoothPermission(context) },
                 onConnecting = { _state.value = BikeLinkState.Connecting(it) },
                 onRetrying = { inMs, reason -> _state.value = BikeLinkState.Retrying(inMs, reason) },
+                wake = dialNow,
             ) { connectAndServe(bikeMac) }
             _state.value = BikeLinkState.MissingPermission
         } finally {
@@ -103,7 +127,13 @@ class BikeLinkRepository @Inject constructor(
         }
         _session.value = session
         try {
-            serveSocket(socket, ioDispatcher, { launch { session.state.collect { _state.value = it.toLinkState() } } }) {
+            serveSocket(socket, ioDispatcher, {
+                launch { session.state.collect { _state.value = it.toLinkState() } }
+                launch {
+                    // every dash message but the per-frame ACKs and speed, so button presses show in logcat (tag BikeLink)
+                    session.events.collect { if (it !is TftEvent.ImageAck && it !is TftEvent.VehicleSpeed) Log.d(TAG, "TFT event: $it") }
+                }
+            }) {
                 session.run()
             }
         } catch (e: IOException) {

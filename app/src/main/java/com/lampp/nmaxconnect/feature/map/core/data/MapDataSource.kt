@@ -1,0 +1,152 @@
+package com.lampp.nmaxconnect.feature.map.core.data
+
+import com.lampp.nmaxconnect.feature.map.core.model.LatLng
+import com.lampp.nmaxconnect.feature.map.core.model.Place
+import com.lampp.nmaxconnect.feature.map.core.model.Review
+import com.lampp.nmaxconnect.feature.map.core.model.Route
+import com.lampp.nmaxconnect.feature.map.core.model.SearchResult
+import com.lampp.nmaxconnect.feature.map.core.model.TravelMode
+
+/**
+ * The single seam every screen talks to; [com.lampp.nmaxconnect.feature.map.core.data.google.GoogleMapsDataSource]
+ * is the live implementation, bound in [com.lampp.nmaxconnect.feature.map.core.di.CoreModule]. Keeping this interface thin
+ * also means a future Overture/OSM source, or a self-hosted backend (the
+ * Piped-for-Map idea), is a drop-in.
+ */
+data class SuggestResult(val places: List<Place>, val queries: List<String>)
+
+interface MapDataSource {
+    /** [spanMeters]: the caller's visible viewport height — widens Google's result window to
+     *  match how far out the map is zoomed (the pb template's baked span is ~25 km). */
+    // rankFrom (issue from the search-bias report): the point result ORDER and shown distances
+    // are computed from - your real location when you are searching where you are, so the list
+    // doesn't reshuffle around wherever the viewport happens to be centered. Null = rank from
+    // `near` (the viewport), which stays the SEARCH AREA either way.
+    /** [lang] (an `hl` code) asks the source for its answer in that language instead of the app's;
+     *  the tap resolve uses it for a label written in another script. Null = the app's. */
+    suspend fun search(query: String, near: LatLng? = null, spanMeters: Double? = null, rankFrom: LatLng? = null, lang: String? = null): SearchResult
+
+    /** The NEXT [pages] result pages of the same query, starting at page [fromPage] (zero-based;
+     *  [search] itself covers pages 0..2). Empty when the source cannot page. */
+
+    /** The other branches of the business a name search focused ([SearchResult.focus]), merged
+     *  into [current]: one "near me" list request plus up to three address lookups. */
+    suspend fun searchBranches(query: String, focus: Place, current: List<Place>, near: LatLng? = null, spanMeters: Double? = null, rankFrom: LatLng? = null, lang: String? = null, stripped: Boolean = false): List<Place> = current
+
+    suspend fun searchMore(query: String, near: LatLng? = null, spanMeters: Double? = null, rankFrom: LatLng? = null, fromPage: Int, pages: Int = 3): List<Place> = emptyList()
+
+    /** One page of results for [query] around [near], no pagination and no nearby pass: what a
+     *  tapped map label needs to find its own listing, which is always among the nearest few.
+     *  The full [search] is the fallback for a provider without a cheaper path. */
+    suspend fun searchOnce(query: String, near: LatLng, lang: String? = null): List<Place> =
+        search(query, near, lang = lang).places
+
+    /** Search-as-you-type: the provider's own autocomplete for a partial [query], biased to
+     *  [near] over a window [spanMeters] wide. Places carry a location; [SuggestResult.queries]
+     *  are bare query rows to run as a search. Empty when the provider has no such thing. */
+    suspend fun suggest(query: String, near: LatLng? = null, spanMeters: Double? = null, lang: String? = null): SuggestResult = SuggestResult(emptyList(), emptyList())
+
+    /** Prominent places in the viewport, for the ambient map-POI overlay. [spanMeters] is the
+     *  viewport's height — a SMALLER span (zoomed in) returns DENSER, more local results than the
+     *  wide default search, so a strip mall fills with its own businesses. Default falls back to a
+     *  normal "places" search. */
+
+    /** [onPartial] (optional) streams the accumulated, ranked pool as category terms land, so
+     *  the map paints its first dots ~1 s in instead of waiting for the slowest of the fan-out
+     *  (the perceived "POIs take forever" - most of the wait was the tail). The final return is
+     *  always the complete set. */
+    suspend fun nearbyPlaces(center: LatLng, spanMeters: Double, onPartial: ((List<Place>) -> Unit)? = null): List<Place> =
+        search("places", center).places
+
+    suspend fun placeDetails(id: String): Place
+
+    /** Reverse-geocode a tapped point to an address (drop-a-pin / tap-a-building).
+     *  Best-effort — returns null if nothing is found. */
+    suspend fun reverseGeocode(location: LatLng): Place? = null
+
+    /** Full user reviews for a place, by Google feature id ("0x..:0x..").
+     *  Best-effort — returns empty if unavailable. */
+    suspend fun reviews(featureId: String): List<Review> = emptyList()
+
+    /** The first page of the place's review feed in ONE request (the RPC the Reviews tab of Google's
+     *  own place page makes), in [hl]'s language. Null on failure; `limited` when Google is serving
+     *  its limited view. */
+    suspend fun reviewFeed(featureId: String, hl: String? = null, pageToken: String = ""): com.lampp.nmaxconnect.feature.map.core.data.google.parse.ReviewFeed? = null
+
+    /** Imports a Google Maps SHARED LIST from its share link (maps.app.goo.gl/…):
+     *  title, description and every place with the owner's note (issue #1).
+     *  Best-effort — null when the link isn't a list or the fetch/parse fails. */
+    suspend fun importList(shareUrl: String): com.lampp.nmaxconnect.feature.map.core.model.ImportedList? = null
+
+    /** The full place photo gallery (~40+), by Google feature id, each with its
+     *  posted date when the response carried one. The search response only holds a
+     *  ~10-photo preview; this pulls the rest via the keyless `hspqX` RPC. The app's
+     *  primary gallery source is the WebView page walk (which has category tags but
+     *  NO dates), so this doubles as the DATE side of that join. Best-effort —
+     *  empty (→ keep the preview) on failure. */
+    suspend fun placePhotos(featureId: String): List<com.lampp.nmaxconnect.feature.map.core.model.Photo> = emptyList()
+
+    /** One gallery page (10 photos) and the cursor for the next; [pageToken] "" = the first page. */
+
+    /** The place's full details in ONE plain request: the focused "name address" search the details
+     *  page runs inside a WebView, parsed the same way. Null on failure. */
+    suspend fun placeDetails(place: com.lampp.nmaxconnect.feature.map.core.model.Place): com.lampp.nmaxconnect.feature.map.core.model.PlaceDetails? = null
+
+    suspend fun placePhotoPage(featureId: String, pageToken: String = ""): com.lampp.nmaxconnect.feature.map.core.data.google.parse.PhotoPage? = null
+
+    /** NmaxConnect: the chooser's motorbike routes for a direct trip: Google's own, in Google's order.
+     *  Mid-ride reroutes and rechecks stay on [directions], one router and quick. */
+    suspend fun motorbikeRoutes(origin: LatLng, destination: LatLng, avoidFerries: Boolean = false): List<Route> =
+        directions(origin, destination, TravelMode.MOTORBIKE, avoidFerries = avoidFerries)
+
+    suspend fun directions(
+        origin: LatLng,
+        destination: LatLng,
+        mode: TravelMode = TravelMode.DRIVE,
+        // Intermediate stops the route must pass through, in order (multi-stop trips). Empty = direct
+        // origin→destination. A waypointed route is a single path through the stops (no alternates).
+        waypoints: List<LatLng> = emptyList(),
+        // Route preference toggles (drive only). Honored by the OSRM paths via `exclude=`;
+        // Google-fallback routes and offline graphs baked before the avoid profiles cannot
+        // honor them (the fallback still routes rather than failing).
+        avoidTolls: Boolean = false,
+        avoidHighways: Boolean = false,
+        avoidFerries: Boolean = false,
+        // Mid-drive reroute: single-shot fetches, no divergence snap — a fast usable route now
+        // beats a polished one after the reroute deadline (the recheck loop upgrades it later).
+        urgent: Boolean = false,
+        // The direction the car is ACTUALLY pointing, for a mid-drive reroute (real-drive report
+        // 2026-08-17). Without it a reroute a few tens of meters down a wrong road is free to
+        // answer "U-turn and rejoin" - which is often genuinely the fastest path, so the driver is
+        // told to turn around, carries on anyway, and is told to turn around again. Null on a
+        // planning fetch: which way a parked car happens to face is not a routing constraint.
+        departBearingDeg: Double? = null,
+        // How long the caller will wait (issue #557). Null = a planning fetch, unbounded as before.
+        // A mid-drive reroute passes what is left of its deadline so every stage (open router,
+        // Google, the on-device engine) takes its share instead of the first one eating it all.
+        budgetMs: Long? = null,
+    ): List<Route>
+
+    /** Name a PROVISIONAL alternate ([Route.provisional]) — the user picked it to drive, so turn its
+     *  polyline into real named turn-by-turn (map-matched on-device where the region's downloaded, else
+     *  snapped through OSRM). Returns the named route, or the input unchanged if it's already named /
+     *  can't be named. Default: no-op (Mock). */
+    suspend fun nameRoute(
+        route: Route,
+        origin: LatLng,
+        destination: LatLng,
+        mode: TravelMode = TravelMode.DRIVE,
+        avoidTolls: Boolean = false,
+        avoidHighways: Boolean = false,
+        avoidFerries: Boolean = false,
+    ): Route = route
+}
+
+/**
+ * Thrown when a response no longer matches the calibrated shape — i.e. Google
+ * reshuffled their positional arrays. The UI catches this and shows a "needs
+ * update" state rather than crashing. This is the *expected* periodic failure
+ * mode of the whole NewPipe-style approach; treat it as routine.
+ */
+class CalibrationNeededException(where: String, cause: Throwable? = null) :
+    Exception("Google response shape changed or not yet calibrated at: $where", cause)

@@ -76,7 +76,7 @@ fun OnboardingRoute(modifier: Modifier = Modifier, viewModel: OnboardingViewMode
         onAction = { action ->
             when (action) {
                 is OnboardingUiAction.RequestPermissions ->
-                    requestPermissions(if (action.optional) AppPermission.entries else AppPermission.required)
+                    requestPermissions(if (action.optional) AppPermission.shown else AppPermission.required)
                 is OnboardingUiAction.RequestPermission -> requestPermission(action.permission)
                 OnboardingUiAction.OpenBluetoothSettings -> context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
                 else -> viewModel.onAction(action)
@@ -147,10 +147,10 @@ private fun LazyListScope.permissionsStep(uiState: OnboardingUiState, onAction: 
     sectionHeader(R.string.perm_required)
     permissionGroup(AppPermission.required, uiState, onAction)
     sectionHeader(R.string.perm_optional)
-    permissionGroup(AppPermission.entries - AppPermission.required.toSet(), uiState, onAction)
+    permissionGroup(AppPermission.shown - AppPermission.required.toSet(), uiState, onAction)
     item {
         val requiredGranted = uiState.granted.containsAll(AppPermission.required)
-        val allGranted = uiState.granted.containsAll(AppPermission.entries)
+        val allGranted = uiState.granted.containsAll(AppPermission.shown)
         if (requiredGranted) {
             PrimaryButton(R.string.action_continue) { onAction(OnboardingUiAction.Next) }
             if (!allGranted) SecondaryButton(R.string.action_grant) { onAction(OnboardingUiAction.RequestPermissions(optional = true)) }

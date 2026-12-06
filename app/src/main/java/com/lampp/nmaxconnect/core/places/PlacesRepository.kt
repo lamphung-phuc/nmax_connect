@@ -2,6 +2,7 @@ package com.lampp.nmaxconnect.core.places
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -15,14 +16,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
-/** A resolved destination. Stores coordinates, never a VietMap ref_id (those aren't permanent). */
+/** A resolved destination. Stores coordinates directly rather than provider IDs (those aren't permanent). */
 @Serializable
 data class SavedPlace(val name: String, val address: String, val point: GeoPoint)
 
 data class SavedPlaces(
     val home: SavedPlace? = null,
     val work: SavedPlace? = null,
-    val recents: List<SavedPlace> = emptyList(),
     /** Bookmarked by the rider, oldest first (chip order stays put). */
     val favorites: List<SavedPlace> = emptyList(),
 )
@@ -38,7 +38,6 @@ class PlacesRepository @Inject constructor(
             SavedPlaces(
                 home = p[HOME]?.let(::decodePlace),
                 work = p[WORK]?.let(::decodePlace),
-                recents = p[RECENTS]?.let(::decodeList).orEmpty(),
                 favorites = p[FAVORITES]?.let(::decodeList).orEmpty(),
             )
         }
@@ -49,16 +48,17 @@ class PlacesRepository @Inject constructor(
     /** null clears Work. */
     suspend fun setWork(place: SavedPlace?) = store.edit { if (place == null) it.remove(WORK) else it[WORK] = json.encodeToString(place) }
 
-    /** Most recent first, no duplicates (same spot within ~10 m), at most [MAX_RECENTS]. */
-    suspend fun addRecent(place: SavedPlace) = store.edit { prefs ->
-        val current = prefs[RECENTS]?.let(::decodeList).orEmpty()
-        prefs[RECENTS] = json.encodeToString(withRecent(current, place))
-    }
+    /** Map owns saved places; this keeps the copy the dash menu reads. */
+    suspend fun setFavorites(places: List<SavedPlace>) = store.edit { it[FAVORITES] = json.encodeToString(places) }
 
-    /** Saves [place], or removes it if that spot is already a favorite. */
-    suspend fun toggleFavorite(place: SavedPlace) = store.edit { prefs ->
-        val current = prefs[FAVORITES]?.let(::decodeList).orEmpty()
-        prefs[FAVORITES] = json.encodeToString(withFavoriteToggled(current, place))
+    /** True the one time places saved before Map should be copied into it. */
+    suspend fun claimMapHandover(): Boolean {
+        var first = false
+        store.edit {
+            first = it[HANDED_TO_MAP] != true
+            it[HANDED_TO_MAP] = true
+        }
+        return first
     }
 
     private fun decodePlace(s: String): SavedPlace? = runCatching { json.decodeFromString<SavedPlace>(s) }.getOrNull()
@@ -66,21 +66,9 @@ class PlacesRepository @Inject constructor(
     private fun decodeList(s: String): List<SavedPlace>? = runCatching { json.decodeFromString<List<SavedPlace>>(s) }.getOrNull()
 
     companion object {
-        const val MAX_RECENTS = 10
         private val HOME = stringPreferencesKey("place_home")
         private val WORK = stringPreferencesKey("place_work")
-        private val RECENTS = stringPreferencesKey("place_recents")
         private val FAVORITES = stringPreferencesKey("place_favorites")
-
-        fun isFavorite(favorites: List<SavedPlace>, place: SavedPlace) = favorites.any { it.point.isNear(place.point) }
-
-        fun withFavoriteToggled(current: List<SavedPlace>, place: SavedPlace): List<SavedPlace> =
-            if (isFavorite(current, place)) current.filterNot { it.point.isNear(place.point) } else current + place
-
-        fun withRecent(current: List<SavedPlace>, place: SavedPlace): List<SavedPlace> =
-            (listOf(place) + current.filterNot { it.point.isNear(place.point) }).take(MAX_RECENTS)
-
-        // 0.0001° ≈ 11 m: picking the same spot twice (e.g. from search and from recents) is one entry.
-        private fun GeoPoint.isNear(o: GeoPoint) = kotlin.math.abs(lat - o.lat) < 1e-4 && kotlin.math.abs(lng - o.lng) < 1e-4
+        private val HANDED_TO_MAP = booleanPreferencesKey("places_handed_to_map")
     }
 }

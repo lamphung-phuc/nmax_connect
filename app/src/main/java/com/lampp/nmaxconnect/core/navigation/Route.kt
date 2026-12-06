@@ -2,15 +2,12 @@ package com.lampp.nmaxconnect.core.navigation
 
 import com.lampp.nmaxconnect.core.location.GeoPoint
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/**
- * One instruction of a Route v4 path. [atMeters] is where it starts along the route.
- * VietMap's `interval` indices don't line up with the geometry, so position comes from summing
- * instruction distances (which match the path distance).
- */
+/** One instruction of a route. [atMeters] is where it starts along the route, from summing instruction distances. */
 data class Maneuver(
     val sign: Int,
     val text: String,
@@ -21,8 +18,13 @@ data class Maneuver(
 ) {
     val isFinish get() = sign == SIGN_FINISH
 
+    val isUTurn get() = sign == SIGN_U_TURN
+
     companion object {
+        const val SIGN_CONTINUE = 0
         const val SIGN_FINISH = 4
+        const val SIGN_ROUNDABOUT = 6
+        const val SIGN_U_TURN = -98
     }
 }
 
@@ -31,10 +33,10 @@ class Route(
     val distanceMeters: Double,
     val timeMs: Long,
     val maneuvers: List<Maneuver>,
-    /** Live congestion along [geometry] (Route v4 `annotations=congestion`); empty when not reported. */
+    /** Live congestion along [geometry] (Google's, carried over by road for motorbike routes); empty when not reported. */
     val traffic: List<TrafficSpan> = emptyList(),
-    /** Built by [MainRoads.accept]: the car-profile line, checked rideable by motorbike. */
-    val mainRoads: Boolean = false,
+    /** Made for cars (Google has no motorbike routes): shown as an extra, never picked for the rider. */
+    val carRoute: Boolean = false,
 ) {
     /** Distance from the start to each geometry vertex, metres. */
     val cumulative: DoubleArray = DoubleArray(geometry.size).also { acc ->
@@ -43,21 +45,35 @@ class Route(
 
     val geometryLength: Double get() = cumulative.lastOrNull() ?: 0.0
 
-    /** Fraction (0..1) of the route length with congestion at [atLeast] or worse. */
-    fun trafficShare(atLeast: Congestion): Double {
-        if (geometryLength <= 0) return 0.0
-        val slow = traffic.filter { it.level >= atLeast }.sumOf { s ->
-            val last = s.last.coerceIn(0, cumulative.lastIndex)
-            (cumulative[last] - cumulative[s.first.coerceIn(0, last)])
-        }
-        return (slow / geometryLength).coerceIn(0.0, 1.0)
+    /** Direction of travel [alongMeters] into the route (the segment there); null past the end or on a dot route. */
+    fun bearingAt(alongMeters: Double): Double? {
+        if (geometry.size < 2) return null
+        val i = cumulative.indexOfLast { it <= alongMeters }.coerceIn(0, geometry.size - 2)
+        return bearingDegrees(geometry[i], geometry[i + 1])
     }
 
-    /** The part of the line still to ride, starting at [progress]'s snapped position. */
-    fun aheadOf(progress: NavProgress): List<GeoPoint> {
-        val along = geometryLength - progress.remainingMeters
-        return listOf(progress.snapped) + geometry.filterIndexed { i, _ -> cumulative[i] > along }
+    /** The dash's trip bar with [remainingMeters] left, after [riddenBefore] m on earlier routes: ridden part, then clear road and jams. */
+    fun trafficBar(remainingMeters: Double, riddenBefore: Double = 0.0): List<BarPiece> {
+        val jams = traffic.map {
+            val at = { i: Int -> riddenBefore + cumulative[i.coerceAtMost(geometry.lastIndex)] }
+            Jam(at(it.first), at(it.last), it.level)
+        }
+        return trafficBar(riddenBefore + geometryLength, riddenBefore + geometryLength - remainingMeters, jams)
     }
+
+    /**
+     * Google's congestion [code] over [lengthMeters] from [startMeters] of a [distance] m trip, on this line.
+     * shortcut: widened to whole vertices, so a jam on a long straight colors all of it; split the line if that shows.
+     */
+    fun trafficSpan(code: Int, startMeters: Double, lengthMeters: Double, distance: Double): TrafficSpan {
+        val level = congestionOf(code)
+        val scale = geometryLength / distance
+        val first = cumulative.indexOfLast { it <= startMeters * scale }.coerceAtLeast(0)
+        val last = cumulative.indexOfFirst { it >= (startMeters + lengthMeters) * scale }.takeIf { it >= 0 } ?: cumulative.lastIndex
+        return TrafficSpan(first, last, level)
+    }
+
+    fun withTraffic(spans: List<TrafficSpan>) = Route(geometry, distanceMeters, timeMs, maneuvers, spans, carRoute)
 
     companion object {
         /** Builds maneuvers from (sign, text, street, length m, time ms), scaled onto the geometry length. */
@@ -70,9 +86,13 @@ class Route(
         ): Route {
             val provisional = Route(geometry, distanceMeters, timeMs, emptyList())
             val scale = if (distanceMeters > 0) provisional.geometryLength / distanceMeters else 1.0
+            // Google's steps carry no times: share the trip's time by length, or the dash ETA reads "now".
+            val totalLength = instructions.sumOf { it.lengthMeters }
+            val untimed = instructions.all { it.timeMs == 0L } && timeMs > 0 && totalLength > 0
             var at = 0.0
             val maneuvers = instructions.map { i ->
-                Maneuver(i.sign, i.text, i.street, at * scale, i.lengthMeters * scale, i.timeMs).also { at += i.lengthMeters }
+                val time = if (untimed) (timeMs * i.lengthMeters / totalLength).toLong() else i.timeMs
+                Maneuver(i.sign, i.text, i.street, at * scale, i.lengthMeters * scale, time).also { at += i.lengthMeters }
             }
             return Route(geometry, distanceMeters, timeMs, maneuvers, traffic)
         }
@@ -87,6 +107,28 @@ enum class Congestion { LOW, MODERATE, HEAVY, SEVERE }
 data class RawInstruction(val sign: Int, val text: String, val street: String, val lengthMeters: Double, val timeMs: Long)
 
 private const val EARTH_RADIUS_M = 6_371_008.8
+
+/** Projection of [p] on segment a→b in a local flat frame: (t in 0..1, distance m). Fine at route scale. */
+internal fun projectOnSegment(p: GeoPoint, a: GeoPoint, b: GeoPoint): Pair<Double, Double> {
+    val mPerDegLat = 111_320.0
+    val mPerDegLng = 111_320.0 * cos(Math.toRadians(a.lat))
+    val bx = (b.lng - a.lng) * mPerDegLng
+    val by = (b.lat - a.lat) * mPerDegLat
+    val px = (p.lng - a.lng) * mPerDegLng
+    val py = (p.lat - a.lat) * mPerDegLat
+    val len2 = bx * bx + by * by
+    val t = if (len2 == 0.0) 0.0 else ((px * bx + py * by) / len2).coerceIn(0.0, 1.0)
+    val dx = px - t * bx
+    val dy = py - t * by
+    return t to sqrt(dx * dx + dy * dy)
+}
+
+/** Compass bearing a→b, 0..360 (flat frame). */
+internal fun bearingDegrees(a: GeoPoint, b: GeoPoint): Double {
+    val dx = (b.lng - a.lng) * cos(Math.toRadians(a.lat))
+    val dy = b.lat - a.lat
+    return (Math.toDegrees(atan2(dx, dy)) + 360) % 360
+}
 
 fun haversine(a: GeoPoint, b: GeoPoint): Double {
     val dLat = Math.toRadians(b.lat - a.lat)

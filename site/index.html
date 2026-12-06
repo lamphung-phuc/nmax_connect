@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NmaxConnect</title>
-<meta name="description" content="VietMap navigation, calls, music and bike data on the TFT dash of Yamaha NMAX and XMAX, without Y-Connect.">
+<meta name="description" content="Navigation, calls, music and bike data on the TFT dash of Yamaha NMAX and XMAX, without Y-Connect.">
 <meta name="theme-color" content="#0E0E0F">
 <meta property="og:title" content="NmaxConnect">
 <meta property="og:description" content="Your dash, upgraded. Map and navigation on your Yamaha NMAX / XMAX dash.">
@@ -380,7 +380,7 @@ footer nav { display: flex; gap: 20px; }
     <div class="wrap hero-foot">
       <h1 class="display" data-i18n="hero_title">Your dash, upgraded.</h1>
       <div class="buy-pill">
-        <span><span data-i18n="free">Free</span> · Android · <span data-version>v1.6.14</span></span>
+        <span><span data-i18n="free">Free</span> · Android · <span data-version>v1.6.15</span></span>
         <a class="btn btn-filled btn-sm" data-apk href="https://github.com/lamphung-phuc/nmax_connect/releases/latest"><span class="icon">download</span><span data-i18n="download_short">Download</span></a>
       </div>
     </div>
@@ -395,7 +395,7 @@ footer nav { display: flex; gap: 20px; }
       <div class="hl-stage reveal">
         <svg class="morph" viewBox="0 0 200 200" aria-hidden="true"><path id="morph-path" fill="var(--primary-container)"/></svg>
         <div class="hl-copy" aria-live="polite">
-          <p class="on" data-cap="0" data-i18n="cap_nav">Search VietMap and compare motorbike routes coloured by live traffic. Then ride turn by turn on the phone and the dash.</p>
+          <p class="on" data-cap="0" data-i18n="cap_nav">Search places and compare motorbike routes coloured by live traffic. Then ride turn by turn on the phone and the dash.</p>
           <p data-cap="1" data-i18n="cap_dash">Turn arrow, distance and street, with bike stats beside it. Each stat has its own switch.</p>
           <p data-cap="2" data-i18n="cap_tips">Every screen has a ? with illustrated tips, in English and Tiếng Việt.</p>
           <p data-cap="3" data-i18n="cap_setup">Allow Nearby devices and Location, pick your bike, ride.</p>
@@ -559,7 +559,7 @@ footer nav { display: flex; gap: 20px; }
         </ul></div></details>
         <details class="reveal"><summary><span class="icon">memory</span><span data-i18n="q5">Test the dash link</span><span class="icon">expand_more</span></summary><div class="answer"><ul>
           <li data-i18n="q5_1">Close other bike apps, pick the bike, tap <b>Start</b></li>
-          <li data-i18n="q5_2"><b>Pattern</b>: test image. <b>VietMap</b>: live map. The normal stream pauses</li>
+          <li data-i18n="q5_2"><b>Pattern</b>: test image. <b>Map</b>: live map. The normal stream pauses</li>
           <li data-i18n="q5_3"><b>fps</b>, <b>ACK</b> time and frame size in <b>KB</b></li>
           <li data-i18n="q5_4"><b>Events</b>: every connection step. Screenshot it for bug reports</li>
         </ul></div></details>
@@ -607,7 +607,7 @@ footer nav { display: flex; gap: 20px; }
 <footer>
   <div class="wrap">
     <span class="wordmark" role="img" aria-label="NMAX Connect"></span>
-    <span data-i18n="footer">Not affiliated with Yamaha. Maps © VietMap.</span>
+    <span data-i18n="footer">Not affiliated with Yamaha. Maps © OpenStreetMap contributors.</span>
     <nav>
       <a href="https://github.com/lamphung-phuc/nmax_connect/releases" data-i18n="releases">Releases</a>
       <a href="https://github.com/lamphung-phuc/nmax_connect"><span class="icon" style="font-size:18px;vertical-align:-4px">code</span> <span data-i18n="source">Source</span></a>
@@ -630,7 +630,7 @@ const VI = {
   hero_title: "Màn hình xe, nâng cấp hẳn.",
   hl_title: "Các điểm nổi bật.", hl_film: "Xem chuyến đi",
   tab_nav: "Dẫn đường", tab_dash: "Màn hình xe", tab_tips: "Mẹo", tab_setup: "Bắt đầu",
-  cap_nav: "Tìm trên VietMap và so sánh các tuyến cho xe máy, tô màu theo giao thông trực tiếp. Rồi đi theo từng hướng rẽ trên điện thoại và màn hình xe.",
+  cap_nav: "Tìm địa điểm và so sánh các tuyến cho xe máy, tô màu theo giao thông trực tiếp. Rồi đi theo từng hướng rẽ trên điện thoại và màn hình xe.",
   cap_dash: "Mũi tên, khoảng cách và tên đường, kèm thông số xe bên cạnh. Mỗi thông số một công tắc.",
   cap_tips: "Mỗi màn hình đều có nút ? với mẹo kèm hình minh họa, bằng English và Tiếng Việt.",
   cap_setup: "Cho phép Thiết bị ở gần và Vị trí, chọn xe, lên đường.",
@@ -666,10 +666,10 @@ const VI = {
   q1_2: "<b>Đang kết nối lại…</b> tự thử lại, không cần chạm gì", q1_3: "Trên xe, chọn kết nối điện thoại, rồi ghép đôi trong <b>Bluetooth</b>", q1_4: "Nhầm xe? <b>Cài đặt</b> → <b>Xe</b>",
   q2: "Dùng được với xe nào?", q2_1: "Xe Yamaha có màn hình TFT: <b>NMAX</b> và <b>XMAX</b>.", q2_2: "Không cần Y-Connect. Hãy đóng nó trước khi kết nối: xe chỉ kết nối một ứng dụng mỗi lúc.",
   q3: "Thông số xe hiện --", q3_1: "<b>--</b> khi đang chạy: bộ điều khiển (CCU) chưa kết nối", q3_2: "<b>Chưa có ODO</b> cho đến khi kết nối lần đầu",
-  q5: "Kiểm tra kết nối màn hình xe", q5_1: "Đóng các ứng dụng xe khác, chọn xe, chạm <b>Start</b>", q5_2: "<b>Pattern</b>: hình thử. <b>VietMap</b>: bản đồ thật. Bản đồ thường tạm dừng",
+  q5: "Kiểm tra kết nối màn hình xe", q5_1: "Đóng các ứng dụng xe khác, chọn xe, chạm <b>Start</b>", q5_2: "<b>Pattern</b>: hình thử. <b>Map</b>: bản đồ thật. Bản đồ thường tạm dừng",
   q5_3: "<b>fps</b>, thời gian <b>ACK</b> và kích thước khung hình (<b>KB</b>)", q5_4: "<b>Events</b>: từng bước kết nối. Chụp màn hình phần này khi báo lỗi",
   cta_title: "Đặt bản đồ ngay nơi mắt bạn vẫn nhìn.", cta_body: "Miễn phí cho Android. Dùng với màn hình TFT trên Yamaha NMAX và XMAX.",
-  footer: "Không liên kết với Yamaha. Bản đồ © VietMap.", releases: "Các bản phát hành", source: "Mã nguồn",
+  footer: "Không liên kết với Yamaha. Bản đồ © những người đóng góp OpenStreetMap.", releases: "Các bản phát hành", source: "Mã nguồn",
 };
 // Strings set from script (captions with markup, aria labels, number formats).
 const T = {

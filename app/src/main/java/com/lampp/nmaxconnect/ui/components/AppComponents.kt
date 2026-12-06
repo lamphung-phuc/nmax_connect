@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -37,10 +38,13 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTopAppBarState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -50,6 +54,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.lampp.nmaxconnect.R
 import com.lampp.nmaxconnect.core.bike.BikeLinkState
@@ -60,7 +65,11 @@ import com.lampp.nmaxconnect.core.protocol.ccu.CcuUuids
 import com.lampp.nmaxconnect.ui.theme.AppMotion
 import com.lampp.nmaxconnect.ui.theme.GroupedListShapes
 
-/** The frame every screen uses: collapsing large title (none when [title] is null), edge-to-edge list, 16 dp gutter. */
+/**
+ * The frame every screen uses: collapsing large title (the collapsed bar from the start when [largeTitle] is false;
+ * none when [title] is null), edge-to-edge list, 16 dp gutter. While [loading] the list stays hidden, then fades in, so
+ * the first frame's default values never show and jump to the saved ones.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AppScaffold(
@@ -69,8 +78,12 @@ fun AppScaffold(
     navigateUp: (() -> Unit)? = null,
     snackbarHostState: SnackbarHostState? = null,
     onHelp: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+    largeTitle: Boolean = true,
+    loading: Boolean = false,
     content: LazyListScope.() -> Unit,
 ) {
+    val listAlpha by animateFloatAsState(if (loading) 0f else 1f, label = "listAlpha")
     val listState = rememberLazyListState()
     // A list that fits the screen mustn't collapse the title: that just leaves a blank band above the tab bar.
     // Once collapsed it may always expand back, even if the taller viewport now fits the list.
@@ -79,64 +92,82 @@ fun AppScaffold(
         state = barState,
         canScroll = { listState.canScrollForward || listState.canScrollBackward || barState.collapsedFraction > 0f },
     )
-    Scaffold(
-        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
-        snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
-        topBar = {
-            // Measured from Google's Quick Share: expanded title 36 sp Medium (displaySmall size), collapsed titleLarge.
-            // The large bar reads headlineMedium for the expanded title, so map it here only.
-            if (title != null) {
-                val expandedTitle = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Medium)
-                MaterialTheme(typography = MaterialTheme.typography.copy(headlineMedium = expandedTitle)) {
-                    LargeTopAppBar(
-                        title = { Text(title) },
-                        navigationIcon = {
-                            if (navigateUp != null) {
-                                FilledTonalIconButton(
-                                    onClick = navigateUp,
-                                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                    ),
-                                ) {
-                                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_up))
-                                }
+    // A tap outside an open row button (SwipeToReveal) only closes it.
+    val revealGroup = remember { SwipeRevealGroup() }
+    CompositionLocalProvider(LocalSwipeRevealGroup provides revealGroup) {
+        Scaffold(
+            modifier = modifier.closesOpenReveal(revealGroup).nestedScroll(scrollBehavior.nestedScrollConnection),
+            snackbarHost = { snackbarHostState?.let { SnackbarHost(it) } },
+            topBar = {
+                // Measured from Google's Quick Share: expanded title 36 sp Medium (displaySmall size), collapsed titleLarge.
+                // The large bar reads headlineMedium for the expanded title, so map it here only.
+                if (title != null) {
+                    val navigationIcon = @Composable {
+                        if (navigateUp != null) {
+                            FilledTonalIconButton(
+                                onClick = navigateUp,
+                                colors = IconButtonDefaults.filledTonalIconButtonColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                ),
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.navigate_up))
                             }
-                        },
-                        actions = {
-                            if (onHelp != null) {
-                                IconButton(onClick = onHelp) {
-                                    Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = stringResource(R.string.help))
-                                }
+                        }
+                    }
+                    val barActions: @Composable RowScope.() -> Unit = {
+                        actions()
+                        if (onHelp != null) {
+                            IconButton(onClick = onHelp) {
+                                Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = stringResource(R.string.help))
                             }
-                        },
-                        scrollBehavior = scrollBehavior,
-                    )
+                        }
+                    }
+                    if (largeTitle) {
+                        val expandedTitle = MaterialTheme.typography.displaySmall.copy(fontWeight = FontWeight.Medium)
+                        MaterialTheme(typography = MaterialTheme.typography.copy(headlineMedium = expandedTitle)) {
+                            LargeTopAppBar(
+                                title = { Text(title) },
+                                navigationIcon = navigationIcon,
+                                actions = barActions,
+                                scrollBehavior = scrollBehavior,
+                            )
+                        }
+                    } else {
+                        TopAppBar({ Text(title) }, navigationIcon = navigationIcon, actions = barActions, scrollBehavior = scrollBehavior)
+                    }
                 }
-            }
-        },
-    ) { innerPadding ->
-        LazyColumn(
-            state = listState,
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = innerPadding.calculateTopPadding(),
-                bottom = innerPadding.calculateBottomPadding() + 16.dp,
-            ),
-            content = content,
-        )
+            },
+        ) { innerPadding ->
+            LazyColumn(
+                state = listState,
+                // Top padding outside the list, not content padding: a sticky header then pins under the bar, not behind it.
+                modifier = Modifier.padding(top = innerPadding.calculateTopPadding()).alpha(listAlpha),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 16.dp,
+                ),
+                content = content,
+            )
+        }
     }
 }
 
-fun LazyListScope.sectionHeader(text: Int) = item(key = "header-$text") { SectionHeader(stringResource(text), Modifier.animateItem()) }
+/**
+ * [start] 16 dp lines up with the text inside a group; a header over a row of thumbnails passes their label inset.
+ * No fade-in: the rows under a header appear at once, so a fading header lagged behind its own content.
+ */
+fun LazyListScope.sectionHeader(text: Int, start: Dp = 16.dp) = item(key = "header-$text") {
+    SectionHeader(stringResource(text), Modifier.animateItem(fadeInSpec = null), start)
+}
 
 @Composable
-fun SectionHeader(text: String, modifier: Modifier = Modifier) {
+fun SectionHeader(text: String, modifier: Modifier = Modifier, start: Dp = 16.dp) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodyMedium, // 14 sp, as Google's section labels
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+        modifier = modifier.padding(start = start, top = 24.dp, bottom = 8.dp),
     )
 }
 

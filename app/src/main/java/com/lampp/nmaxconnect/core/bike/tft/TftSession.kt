@@ -10,6 +10,7 @@ import java.io.EOFException
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.currentCoroutineContext
@@ -59,9 +60,12 @@ class TftSession(
     private var display = DisplayModel.UNKNOWN
     private var seq = 0
 
-    @Volatile private var pendingSeq = -1
+    /** Frames written but not yet ACKed, oldest first; the reader thread completes them. */
+    private val pending = ConcurrentLinkedQueue<Pair<Int, CompletableDeferred<Boolean>>>()
 
-    @Volatile private var pendingAck: CompletableDeferred<Boolean>? = null
+    /** How long the last frame took to write to the socket (BT transfer), for the debug screen. */
+    @Volatile var lastWriteMs = 0L
+        private set
 
     /** Reads until the link drops. Blocking reads: call on the IO dispatcher. */
     suspend fun run() {
@@ -77,20 +81,34 @@ class TftSession(
     /**
      * Sends one JPEG and suspends until the TFT ACKs it (one frame in flight).
      * Returns false if the dash isn't accepting video right now; throws IOException on ACK timeout.
+     * [inFlight] > 1 (debug experiment, against Garmin's one in flight) returns once written, waiting only while
+     * that many frames are still un-ACKed.
      */
-    suspend fun sendFrame(jpeg: ByteArray, imageType: Int): Boolean = frameLock.withLock {
+    suspend fun sendFrame(jpeg: ByteArray, imageType: Int, inFlight: Int = 1): Boolean = frameLock.withLock {
+        // A sender cancelled mid-wait (the dash map switched between map and card) left its frame on the dash: one frame
+        // in flight, or the dash drops the next one, never ACKs it, and the link drops with "Connection Error".
+        while (pending.size >= inFlight) {
+            val (s, ack) = pending.peek() ?: break
+            awaitAck(ack, s)
+            pending.poll()
+        }
         if ((state.value as? TftLinkState.Ready)?.streaming != true) return false
         val ack = CompletableDeferred<Boolean>()
         val s = seq
         seq = (seq + 1) and 0xFFFF
-        pendingSeq = s
-        pendingAck = ack
+        pending.add(s to ack)
+        val writeStart = System.nanoTime()
         write(TftMessages.imageFrame(imageType, s, padForDash(jpeg)))
+        lastWriteMs = (System.nanoTime() - writeStart) / 1_000_000
+        if (inFlight > 1) return true
+        awaitAck(ack, s).also { pending.poll() }
+    }
+
+    private suspend fun awaitAck(ack: CompletableDeferred<Boolean>, s: Int): Boolean =
         withTimeoutOrNull(ackTimeoutMs) { ack.await() } ?: run {
             runCatching { input.close() } // ends run() so the owner's loop reconnects; a socket can stay open with the dash stuck
             throw IOException("No ACK for frame $s within $ackTimeoutMs ms")
         }
-    }
 
     /** Nav/overlay updates (next turn, ETA, …). Dropped until authenticated. */
     suspend fun send(vararg packets: ByteArray) {
@@ -109,15 +127,18 @@ class TftSession(
                 if (!event.ok) throw IOException("TFT rejected authentication")
                 val (home, work) = homeWorkSaved()
                 write(*initialState(home, work))
-                _state.value = TftLinkState.Ready(display, streaming = false)
+                // The dash can ACK auth twice, the second after it already asked for video (55); keep that request,
+                // or no frame goes out and the dash shows "Connection Error" (bike log 2026-11-08).
+                val streaming = (_state.value as? TftLinkState.Ready)?.streaming ?: false
+                _state.value = TftLinkState.Ready(display, streaming)
             }
             is TftEvent.StartContent -> if (event.content == ContentType.NAVI_IMAGE) setStreaming(true)
             is TftEvent.StopContent -> if (event.content == ContentType.NAVI_IMAGE) {
                 setStreaming(false)
-                pendingAck?.complete(false)
+                pending.forEach { it.second.complete(false) }
                 write(TftMessages.imageStopped())
             }
-            is TftEvent.ImageAck -> if (event.seq == pendingSeq) pendingAck?.complete(true)
+            is TftEvent.ImageAck -> pending.firstOrNull { it.first == event.seq }?.second?.complete(true)
             else -> Unit
         }
         _events.tryEmit(event)

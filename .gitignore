@@ -19,8 +19,30 @@ local.properties
 .dev.vars
 apk/*.apk
 apk/*.apkm
+apk/*.txt
 apk/y-connect-sccu/
-proxy/vietmap/keys.json
 
 # Security reviews stay local (public repo)
 docs/security/
+
+# Camera data tooling stays local (public repo)
+camera-pipeline/
+docs/mien_*.json
+docs/manual_review.txt
+docs/penalty-camera-roadmap.md
+app/src/debug/
+CLAUDE.local.md
+
+# Map prebuilt binaries: scripts/fetch-map-libs.sh
+app/libs/
+app/osmand-shaded/build/
+.kotlin/
+apk/wazemod/
+
+# Pulled Google Maps split APKs for the dash patch (proprietary, never commit)
+apk/gmaps/
+apk/waze-stock/
+__pycache__/
+
+# Claude/agy working plans (scripts/agy.sh)
+docs/plans/

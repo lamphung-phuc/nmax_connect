@@ -1,6 +1,6 @@
 # Yamaha TFT + CCU — Connection & Streaming Protocol (implementation spec)
 
-How to connect an Android phone to a Yamaha bike with the Garmin-StreetCross-capable TFT (NMAX 155, XMAX 300, R9…), stream a navigation map rendered from **VietMap**, and read **vehicle data from the CCU** the way Y-Connect does.
+How to connect an Android phone to a Yamaha bike with the Garmin-StreetCross-capable TFT (NMAX 155, XMAX 300, R9…), stream a navigation map to the dash (MapLibre with OpenFreeMap on the phone, or Waze NMAX / Google Maps NMAX, see `docs/dash-map-apps.md`), and read **vehicle data from the CCU** the way Y-Connect does. Routes come from Google; the app sends no speed limit.
 
 ## Confidence labels
 
@@ -8,8 +8,8 @@ Every rule carries one of these tags:
 
 | Tag | Source | Trust |
 |---|---|---|
-| **[OFFICIAL]** | Garmin StreetCross 1.87: Java enums + native `libnaviliteprotocol.so` packer/parser. See `apk/StreetCross-1.87-NaviLite-protocol.md` | Source of truth |
-| **[YCONNECT]** | Yamaha Y-Connect 3.9.0: the `motoconsdk` CCU SDK (decompiled Java + protobuf field numbers). See `apk/Y-Connect-3.9.0-CCU-protocol.md` | Source of truth for the CCU |
+| **[OFFICIAL]** | Garmin StreetCross 1.87: Java enums + native `libnaviliteprotocol.so` packer/parser. See [StreetCross-1.87-NaviLite-protocol.md](StreetCross-1.87-NaviLite-protocol.md) | Source of truth |
+| **[YCONNECT]** | Yamaha Y-Connect 3.9.0: the `motoconsdk` CCU SDK (decompiled Java + protobuf field numbers). See [Y-Connect-3.9.0-CCU-protocol.md](Y-Connect-3.9.0-CCU-protocol.md) | Source of truth for the CCU |
 | **[FIELD]** | Values reported to work on real bikes, not found in the official sources | Works in the field; used only where the official apps weren't traced |
 | **[DESIGN]** | My recommendation for this app | Not a protocol fact |
 
@@ -23,8 +23,8 @@ The bike has two independent radios/endpoints. Run them as two separate sessions
 
 ```
                     ┌───────────────────────── Phone ─────────────────────────┐
-                    │  MapRenderer (VietMap) → JPEG encoder                    │
-                    │  RouteEngine (VietMap) → turn/ETA state                  │
+                    │  MapRenderer (MapLibre) → JPEG encoder                   │
+                    │  RouteEngine (Google routes) → turn/ETA state            │
                     │                                                          │
    Link A  ◄────────┤  TftSession  (RFCOMM 0x7220, "NaviLite")                 │
    TFT dash         │     handshake → map frames, turn arrows, POI menus       │
@@ -73,7 +73,7 @@ off  size  field
 - **CRC-32/MPEG-2**: poly `0x04C11DB7`, init `0xFFFFFFFF`, MSB-first, no reflection, no final XOR. It is computed over **header[0..12) and then the payload**; the CRC field itself is excluded. Check value: `crc("123456789") = 0x0376E6E7`.
 - **VALUE** messages (`payloadDataType = 0`) carry exactly **2 bytes**: int16 LE. Booleans are `[v, 00]`. Never send 1 byte here.
 - **POINTER** messages (`payloadDataType = 1`) carry the structured payload from §3.
-- Strings: ASCII only. Strip Vietnamese diacritics (`đ→d`, NFD with marks removed) before sending. Max lengths: 144 generic, 64 road name, 112 TBT description, 144 POI name.
+- Strings: Garmin packs them as UTF-8 (djinni `jniUTF8FromString`, no folding); the current road name (3) goes out as UTF-8, the rest still ASCII with Vietnamese diacritics stripped (`đ→d`, NFD with marks removed) until the dash font is checked. Max lengths: 144 generic, 64 road name, 112 TBT description, 144 POI name.
 - Receiver: scan for the magic, read 12 bytes, read the CRC + payload, verify the CRC, and drop the packet on any mismatch. Several packets can arrive in one read (Garmin uses `unpackMultiple`).
 
 ### 2.2 Frame type is fixed by direction [OFFICIAL]
@@ -102,7 +102,7 @@ DAY_NIGHT(31)=DAY      6e 41 6c 40 01 06 1f 02 00 00 00 00 6d e3 75 5b 01 00
 ### 3.1 Phone → TFT
 | # | Name | T | Payload |
 |---|---|---|---|
-| 0 | IMAGE_FRAME_UPDATE | P | `[imageType u8][seq i16][JPEG]`. imageType: **0** = NAVIGATION (map with the dash's turn panel visible), **3** = NAVIGATION_EXPANDED (full map), 1 = JCV junction view, 2 = throughput test, 4 = other |
+| 0 | IMAGE_FRAME_UPDATE | P | `[imageType u8][seq i16][JPEG]`. imageType: **0** = NAVIGATION (map with the dash's turn panel visible), **3** = NAVIGATION_EXPANDED (full map), 1 = JCV junction view (no on-screen +/- and no 51/52 zoom presses; keeps the top bar and an ETA + road bar at the bottom [FIELD]), 2 = throughput test, 4 = other |
 | 1 | ETA_UPDATE | P | `[hour*60+minute i32]` |
 | 2 | NAVIGATION_STATUS_UPDATE | V | `isNavigating` |
 | 3 | CUR_ROAD_NAME_UPDATE | P | ASCII road name ≤ 64 |
@@ -132,7 +132,7 @@ DAY_NIGHT(31)=DAY      6e 41 6c 40 01 06 1f 02 00 00 00 00 6d e3 75 5b 01 00
 | 48 | APP_START_ROUTE_REQUEST | `[itemIdx i16][listIdx i16][routeOption u8]` | route to POI `list[listIdx][itemIdx]`; option 1 new route, 2 next stop, 3 last stop |
 | 49 | APP_STOP_ROUTE_REQUEST | – | stop navigation |
 | 50 | APP_SKIP_NEXT_WAYPOINT_REQUEST | – | skip via point |
-| 51 / 52 | APP_MAP_ZOOM_IN / OUT_REQUEST | – | zoom ±1 step, then send 14 |
+| 51 / 52 | APP_MAP_ZOOM_IN / OUT_REQUEST | – | zoom ±1 step, then send 14. **Reply 14 to every press** (even if the label is unchanged): until it arrives the dash ignores further presses [FIELD, suspected] |
 | 53 / 54 | APP_GO_HOME / GO_OFFICE_REQUEST | V | route to saved Home/Work |
 | 55 | APP_START_CONTENT_UPDATE_REQUEST | V contentType | 1 → **start map stream**; 2 → send TBT list; 3 → send favourites (7 + 98…); 4 → send gas stations (8 + 99…); 11 → stream in throughput mode |
 | 56 | APP_STOP_CONTENT_UPDATE_REQUEST | V contentType | 1 → stop map stream and reply **20**; 3/4 → list closed |
@@ -216,7 +216,7 @@ on 56[1]:  streaming = false; send 20
 ```
 - Keep **one frame in flight**.
 - Skip sending a frame when the JPEG is byte-identical to the last one, but still re-send at least once per second [DESIGN].
-- Whenever navigation state changes (not per frame), push nav overlays: **4** next turn, **1** ETA, **3** road name, **17** speed limit, **2** nav status. When nav stops, send `2=0` and switch imageType to 3.
+- Whenever navigation state changes (not per frame), push nav overlays: **4** next turn, **1** ETA, **3** road name, **2** nav status (the app sends no **17** speed limit). When nav stops, send `2=0`. This app sends `2=1` while guiding with Zoom buttons Middle (type 0, as Garmin does while navigating) or Off, so the dash's bottom bar shows the ETA (1) instead of `--:--`, then resends 4 and 1; otherwise it stays `2=0`. Every frame goes as the image type the rider's Zoom buttons choice picks (Customize dash, Map & cards: Left = 3, the default; Middle = 0, +/- at about frame x 137..173; Off = 1, no +/- and no zoom presses), so the dash stays on its plain map screen and the route, turn and stats ride on our frames (turn/stats column on the right, clear of the dash's +/- on the left). Field results 2026-11-08: type 3 draws +/- and sends 51/52 for the handlebar zoom; type 1 draws no +/- but sends no 51/52 at all, with nav status `2=0` or `2=1` (the Debug link screen sends either); type 4 shows a loading spinner.
 
 ### 4.4 Dash menu (POI lists) [OFFICIAL]
 On `55[3]` (favourites) or `55[4]` (gas stations):
@@ -226,7 +226,7 @@ On `55[3]` (favourites) or `55[4]` (gas stations):
 
 Home/Work (`53`/`54`) route to the saved places. Report them as available via `10`/`11`.
 
-Implemented in `core/bike/tft/DashPlaces`: `listIdx` alternates 0/1 so a pick from the previous list still resolves; arrows are relative to the dash map's track-up heading. Gas stations = VietMap Autocomplete v4 `text=xăng&cats=10009&circle_radius=5000` (category `10009` = gas station, probed live 2026-10-17), then one Place v4 per station (≤ 10) for coordinates. Route options 2/3 (via points) are treated as a new route.
+Implemented in `core/bike/tft/DashPlaces`: `listIdx` alternates 0/1 so a pick from the previous list still resolves; arrows are relative to the dash map's track-up heading. The gas-station list (8) is sent empty for now: it has no POI source. Route options 2/3 (via points) are treated as a new route.
 
 ### 4.5 Reconnect [FIELD]
 - If the TFT drops the socket, return to listen + dial.
@@ -237,59 +237,56 @@ Implemented in `core/bike/tft/DashPlaces`: `listIdx` alternates 0/1 so a pick fr
 
 ## 5. Map rendering [DESIGN]
 
-Provider: **VietMap** only. OpenStreetMap was dropped (decision 2026-10-15); Google Maps Platform was dropped on 2026-10-18 (its billing blocks Vietnamese accounts).
+Provider: **MapLibre** with **OpenFreeMap** tiles (`DashMapRenderer`). Routes are Google's two-wheeler mode.
 
 Garmin renders its map into an Android **`Presentation` on a `VirtualDisplay`** sized to the dash (`layout_imww23_map` / `layout_linkcard_map`), then grabs frames. Do the same:
 
 ```
 VirtualDisplay(W×H, dpi≈160) ← ImageReader(RGBA_8888, maxImages=2)
-  └─ Presentation(content = VietMap MapView, overlays drawn in-view)
+  └─ Presentation(content = MapLibre MapView, overlays drawn in-view)
 ImageReader.onImageAvailable → Bitmap → JPEG → §4.3
 ```
-- Camera: follow the GPS bearing (track-up). Tilt 0–45°, zoom from speed (e.g. 17 when slow, 15.5 at 30 km/h, 15 at 50 km/h, 14.5 at 70 km/h). Keep the dash's own turn panel area clear when imageType = 0.
+- Camera: follow the GPS bearing (track-up). Tilt 0–45°, zoom from speed. Keep the dash's own turn panel area clear when imageType = 0.
 - Day/night: switch the style and send **31**.
-- Don't draw a speed limit sign into the image. The dash draws its own from **17**.
+- Don't draw a speed limit sign and don't send **17**. (With Waze NMAX the frame carries Waze's own sign.)
 
 | Provider | Renderer | Style / data | Routing | Search | Notes |
 |---|---|---|---|---|---|
-| **VietMap** | VietMap Android SDK `com.github.vietmap-company:maps-sdk-android` (MapLibre fork; JitPack). `Vietmap.getInstance(context)` before `super.onCreate`, `MapView.getMapAsync`, `setStyle(Style.Builder().fromUri(url))` | Vector styles `{proxy}/maps/styles/{tm\|lm\|dm\|hm}/style.json` (Worker adds the tile key): **day = `tm`** (or `lm`), **night = `dm`**. Traffic: merge sources/layers of `…/styles/tf/style.json` after the base style loads (re-add after every `setStyle`) | **Route v4** `GET /api/route/v4?point=lat,lng&point=lat,lng&vehicle=motorcycle&heading=…` (v3 is legacy) | Autocomplete v4 (debounced) → **Place v4** on selection; Reverse v4 for "what's here" | See the `vietmap` skill and `docs/vietmap-agent-docs/`. Two keys: **tilemap key** (map) and **API key** (routing/search), both held only by the Cloudflare Worker `proxy/vietmap/` (KV `keys`, rotated); the app ships none. The app calls `{proxy}/route`, `/autocomplete`, `/place`, `/reverse`, `/maps/…` with `X-App-Token`. |
+| **MapLibre + OpenFreeMap** | MapLibre Native `MapView` in a `Presentation` on a `VirtualDisplay` (`DashMapRenderer`) | Vector styles `https://tiles.openfreemap.org/styles/liberty` (day) and `fiord` (night); the phone holds no tile key | Google two-wheeler directions (`DirectionsPb`, `core/routing/GoogleRouteClient`); a reroute splices a Valhalla lead-in onto Google (`MotorbikeReroute`) | none yet for the dash's gas-station list; Google places in `feature/map` | no keys in the app |
 | Phone mirror (optional) | MediaProjection VirtualDisplay | – | – | – | Needs the user's screen-capture consent on every session. |
 
-**Route → dash mapping:**
+**Route → dash mapping** (`MapRoute.toBikeRoute()` in `core/navigation/MapBikeBridge.kt` → `Route`/`Maneuver` in `core/navigation/Route.kt` → `DashNavMapper` and `DashStreamer.followRoad`):
 
-| Route field | VietMap Route v4 | Message |
+| Field | Source | Message |
 |---|---|---|
-| maneuver → icon | `instructions[i].sign` (table below) | 4 `turnIcon` |
-| distance to the maneuver (m < 1000, else km with 1 decimal) | remaining distance along `points` to `interval[0]` of the next instruction | 4 `dist` + unit |
-| next street | `instructions[i].street_name` | 4 `nextRoad` |
-| arrival clock | now + remaining `time` (**ms**) | 1 |
-| current street | `street_name` of the active instruction | 3 |
-| speed limit | not provided by VietMap Route v4 | 17: skip, or send "no limit" |
-| off-route | snap GPS to the polyline; if > ~30 m for > 3 s, re-request with `heading` | refresh 4/1 |
+| maneuver → icon | `TurnIcons.forManeuver(next ?: current)` (table below), or `0` when `progress.arrived` | 4 `turnIcon` |
+| distance to maneuver | `progress.distanceToNextMeters` (`dashDistance`: rounded to 10 m with `"m"` if `< 1000`, else km with 1 decimal `"km"`) | 4 `dist` + unit |
+| next street | `(next ?: current).street` (`road ?: ref` from `MapRoute.maneuvers`) | 4 `nextRoad` |
+| arrival clock | `nowMs + progress.remainingTimeMs` in local time (`Route.of` splits route `timeMs` by step length when steps have no duration) | 1 |
+| current street | map tile road under `progress.snapped` (`DashStreamer.followRoad`), falling back to `progress.current.street` | 3 |
+| speed limit | not sent | 17 is never sent |
+| off-route | `NavSession` (every trip runs on the Navigate tab, dash-started ones too) | refresh 4/1 |
 
-VietMap `points` is Google Polyline precision 5 by default (decode it, or request `points_encoded=false` to get `[lon,lat]` pairs). Distances are in **metres** and times in **milliseconds**. Billing: one route request = `⌊points/5⌋+1` transactions; tiles = 25 per transaction.
+**Turn icon mapping → cmd 4** (`toBikeRoute()` → `Maneuver.sign` → `TurnIcons.forManeuver()`, icon codes from §3.3):
 
-**Turn icon mapping → cmd 4** (icon codes from §3.3):
-
-| VietMap `sign` | TFT icon |
-|---|---|
-| -3 sharp left | 32 |
-| -2 left | 34 |
-| -1 slight left | 6 |
-| 0 continue | 8 |
-| 1 slight right | 7 |
-| 2 right | 35 |
-| 3 sharp right | 33 |
-| 4 finish | 0 |
-| 5 via point reached | 0 |
-| 6 roundabout | `roundabout-left` / `roundabout-right` | 14 |
-| text contains "Quay đầu" (no sign code) | `uturn-left` / `uturn-right` | 36 / 37 |
+| `ManeuverType` | `Maneuver.sign` | TFT icon |
+|---|---|---|
+| `SHARP_LEFT` | `-3` | 32 |
+| `TURN_LEFT` | `-2` | 34 |
+| `SLIGHT_LEFT`, `KEEP_LEFT`, `FORK_LEFT`, `RAMP_LEFT` | `-1` | 6 |
+| `DEPART`, `CONTINUE`, `STRAIGHT`, `MERGE`, `EXIT_ROUNDABOUT`, `UNKNOWN`, non-final `ARRIVE` | `0` (`SIGN_CONTINUE`) | 8 |
+| `SLIGHT_RIGHT`, `KEEP_RIGHT`, `FORK_RIGHT`, `RAMP_RIGHT` | `1` | 7 |
+| `TURN_RIGHT` | `2` | 35 |
+| `SHARP_RIGHT` | `3` | 33 |
+| final `ARRIVE` (or `progress.arrived`) | `4` (`SIGN_FINISH`) | 0 |
+| `ROUNDABOUT` | `6` (`SIGN_ROUNDABOUT`) | 14 |
+| `UTURN` | `-98` (`SIGN_U_TURN`) | 36 |
 
 ---
 
 ## 6. Link B — CCU (Y-Connect features) [YCONNECT]
 
-> Source: Yamaha's `motoconsdk` inside Y-Connect 3.9.0. See `apk/Y-Connect-3.9.0-CCU-protocol.md` (class names, evidence, unknowns). Items tagged **[FIELD]** were not re-traced in Y-Connect. Byte order is **big-endian** throughout. Nothing here has been run against a bike yet.
+> Source: Yamaha's `motoconsdk` inside Y-Connect 3.9.0. See [Y-Connect-3.9.0-CCU-protocol.md](Y-Connect-3.9.0-CCU-protocol.md) (class names, evidence, unknowns). Items tagged **[FIELD]** were not re-traced in Y-Connect. Byte order is **big-endian** throughout. Link, auth and vehicle data run on the owner's bike since 2026-10-16 (`docs/roadmap.md`, CCU link).
 
 ### 6.1 Bootstrap over SPP [YCONNECT]
 1. Find the bike by classic discovery (device name contains the saved CCU id, device type ≠ LE-only), or use the bonded MAC.
@@ -386,7 +383,7 @@ Other values:
 |---|---|---|
 | Clock | ← 9 → ctrl **10** `[reqId][localEpochSec u64]` (epoch + timezone offset) | [YCONNECT] |
 | Language | ← 11 → ctrl **12** `[reqId][lang]`; `McLanguage` ordinal: en 0 … **vi 15** … others 31 | [YCONNECT] |
-| Weather | ← **3** `[00 03][01]` (forecast here) or `[00 03][00][lat i32][lng i32]` (radians × 1e8) → ctrl **4** `[00 04][reqId][place, raw UTF-8 ≤ 21 B]` + ctrl **5** × N `[00 05][reqId][slot][icon][temp i16][max i16][min i16][pop/5]`, temps °C × 10. Slots: 0 now, 1-5 = days +1..+5, 9 = day +6, 6/7/8 = hours +1..+3 (hours send max/min 0). Icons: 0 sunny, 1 partly cloudy, 2 cloudy, 3 rain, 4 snow, 5 wind, 6 thunderstorm, 7 sleet, 8 fog, 11 smog, 12 hail, 13 showers, 14 scattered storms, 15 no data, 16/17 light/heavy rain, 18/19 light/heavy snow, 20/21 light/heavy sleet, 22 overcast, 23 dust, 24 tornado; night = 0x80 \| (0, 1, 2, 13, 14). Sent only when the dash asks. Y-Connect: Yamaha backend (OpenWeather One Call data); this app: Open-Meteo + VietMap Reverse for the place | [YCONNECT] |
+| Weather | ← **3** `[00 03][01]` (forecast here) or `[00 03][00][lat i32][lng i32]` (radians × 1e8) → ctrl **4** `[00 04][reqId][place, raw UTF-8 ≤ 21 B]` + ctrl **5** × N `[00 05][reqId][slot][icon][temp i16][max i16][min i16][pop/5]`, temps °C × 10. Slots: 0 now, 1-5 = days +1..+5, 9 = day +6, 6/7/8 = hours +1..+3 (hours send max/min 0). Icons: 0 sunny, 1 partly cloudy, 2 cloudy, 3 rain, 4 snow, 5 wind, 6 thunderstorm, 7 sleet, 8 fog, 11 smog, 12 hail, 13 showers, 14 scattered storms, 15 no data, 16/17 light/heavy rain, 18/19 light/heavy snow, 20/21 light/heavy sleet, 22 overcast, 23 dust, 24 tornado; night = 0x80 \| (0, 1, 2, 13, 14). Sent only when the dash asks. Y-Connect: Yamaha backend (OpenWeather One Call data); this app: Open-Meteo, no place name yet | [YCONNECT] |
 | Message notification | DDT **303** `[01 2F][len u24][protobuf 3 id (uint32), 4 category (0 MESSAGE omitted, 1 CALL), 5-10 local date/time, 11 title, 12 subtitle, 13 detail]`; texts cut to 64/64/512 UTF-8 bytes. Y-Connect: title = EXTRA_TITLE, detail = BIG_TEXT else TEXT, subtitle empty, CALL when `notification.category == "call"`; only user-picked apps (≤ 6), skips apps with an active media session, each (tag, id, when) once | [YCONNECT] |
 | Dash message list | Tested 2026-10-24 on the NMAX: the dash adds a row per 303 even for a repeated id, newest first; it drops a row once the rider opens it but tells the phone nothing. Ctrl **18** RemoveNotification `[00 12][reqId][id i32]` (traced in motoconsdk; Y-Connect never sends it) is answered with 0xFF01 err 1 (bad cmd), so rows can't be removed or replaced. No **19** `[00 13][id i32]` arrives. `\n` in the detail shows as a space in the list. 296 NotificationCategory is only a 12-flag category filter (no clear) | [TESTED] |
 | Call | DDT **280** `[01 18][len u8][name ≤ 64 B][len u8][number ≤ 12 B][missed u8]` (no u24 length: the SDK uses the varargs `[cmd][fields…]` wrapper, checked in bytecode); ctrl **308** `[01 34][1 started / 2 ended]` (no reqId). Y-Connect (`onCallStateChanged`): RINGING → 280 (name = contact match on digits, else the number; number = digits only); OFFHOOK → 308 started; IDLE → 308 ended, then 280 `missed = 1` if it was still ringing. A link coming up mid-call replays the current state | [YCONNECT] |
@@ -412,7 +409,7 @@ Run both inside one foreground service. The TFT link must not wait for the CCU l
 ## 8. Android requirements [DESIGN]
 - **Permissions:** `BLUETOOTH_CONNECT`, `BLUETOOTH_SCAN` (`neverForLocation`; `BLUETOOTH_ADMIN` ≤ API 30 for LE scan + `createBond`), `ACCESS_FINE_LOCATION` (+ background location for screen-off navigation), `POST_NOTIFICATIONS`, `FOREGROUND_SERVICE_CONNECTED_DEVICE`, `FOREGROUND_SERVICE_LOCATION`.
 - **Optional permissions:** `BIND_NOTIFICATION_LISTENER_SERVICE` (messages + music), `READ_PHONE_STATE`/`ANSWER_PHONE_CALLS` (calls), `FOREGROUND_SERVICE_MEDIA_PROJECTION` (mirror mode).
-- Inject an IO dispatcher for the socket and GATT work, per `CLAUDE.md`. Each socket gets a single writer coroutine fed by a `Channel`.
+- Inject an IO dispatcher for the socket and GATT work. Each socket gets a single writer coroutine fed by a `Channel`.
 
 ## 9. Verify first on a real bike
 1. Packets from §2.3 round-trip. A CRC mismatch from the TFT means your framing is wrong.
@@ -423,6 +420,6 @@ Run both inside one foreground service. The TFT link must not wait for the CCU l
 6. CCU (§6): which SPP UUID the bike's name selects; whether the bike dials our 8911 server; bond prompt; CCU id prefix (device type); 260 server list and 295 id list; first 271 bytes vs the dash ODO.
 
 ### References
-- `apk/StreetCross-1.87-NaviLite-protocol.md`: official evidence (Garmin).
-- `apk/Y-Connect-3.9.0-CCU-protocol.md`: official CCU evidence (Yamaha `motoconsdk`).
-- VietMap: `docs/vietmap-agent-docs/` (`map-display.txt`, `routing.txt`, `search-geocoding.txt`, `console.txt`) and the `vietmap` project skill.
+- [StreetCross-1.87-NaviLite-protocol.md](StreetCross-1.87-NaviLite-protocol.md): official evidence (Garmin).
+- [Y-Connect-3.9.0-CCU-protocol.md](Y-Connect-3.9.0-CCU-protocol.md): official CCU evidence (Yamaha `motoconsdk`).
+- Dash map apps: `docs/dash-map-apps.md`.

@@ -145,8 +145,6 @@ object CcuMessages {
 
     fun ignitionStateRequest() = u16(CcuCommand.IGNITION_STATE_REQUEST)
 
-    fun cumulativeInjectionQuantityRequest() = u16(CcuCommand.CUMULATIVE_INJECTION_QUANTITY_REQUEST)
-
     /** Live speed feed: the CCU pushes cmd 7 every [intervalMs] (Y-Connect default 200). */
     fun vehicleInformationSubscribeInterval(requestId: Int, intervalMs: Int) =
         u16(CcuCommand.VEHICLE_INFORMATION_SUBSCRIBE_INTERVAL) + byteArrayOf(requestId.toByte()) + u16(intervalMs)

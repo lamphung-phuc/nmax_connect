@@ -36,7 +36,7 @@ val debugHelpTopics = listOf(
             },
             HelpPage(R.string.help_debug_stats, listOf(R.string.help_debug_stats_1, R.string.help_debug_stats_2)) {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Marked(1) { SampleText(stringResource(R.string.debug_stats, 1240, 4.8f, 180, 18)) }
+                    Marked(1) { SampleText(stringResource(R.string.debug_stats, 1240, 7.5f, 18, 14, 62, 54)) }
                     Marked(2) { SampleText("CONNECTED · HANDSHAKE · NAVI_IMAGE") }
                 }
             },
@@ -51,7 +51,7 @@ private fun SampleText(text: String) {
 
 @Composable
 private fun SourcesSample() {
-    val labels = listOf(R.string.debug_source_off, R.string.debug_source_pattern, R.string.debug_source_vietmap)
+    val labels = listOf(R.string.debug_source_off, R.string.debug_source_pattern, R.string.debug_source_map)
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
         labels.forEachIndexed { index, label ->
             SegmentedButton(

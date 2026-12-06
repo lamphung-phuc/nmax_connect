@@ -1,13 +1,16 @@
 package com.lampp.nmaxconnect.ui.theme
 
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 
 private val LightColorScheme = lightColorScheme(
@@ -110,29 +113,40 @@ private val DarkColorScheme = darkColorScheme(
     onTertiaryFixedVariant = TertiaryContainerDark
 )
 
+/**
+ * The app's scheme, also worn by Map (`MapTheme`). A dynamic scheme whose background contradicts [darkTheme] is dropped
+ * for the static one: some ROMs (GrapheneOS) hand back a light background for dark.
+ */
+@Composable
+fun appColorScheme(darkTheme: Boolean, dynamicColor: Boolean = true): ColorScheme =
+    appColorSchemeOf(LocalContext.current, darkTheme, dynamicColor)
+
+/** [appColorScheme] outside composition: the bike dash paints its cards from it. */
+fun appColorSchemeOf(context: Context, darkTheme: Boolean, dynamicColor: Boolean = true): ColorScheme {
+    val static = if (darkTheme) DarkColorScheme else LightColorScheme
+    val base = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        val dynamic = if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        val sane = if (darkTheme) dynamic.background.luminance() < 0.4f else dynamic.background.luminance() > 0.6f
+        if (sane) dynamic else static
+    } else {
+        static
+    }
+    // Google Settings look in light mode: toned page, near-white cards. Cards use surfaceContainerLow everywhere.
+    return if (darkTheme) {
+        base
+    } else {
+        base.copy(background = base.surfaceContainer, surface = base.surfaceContainer, surfaceContainerLow = base.surfaceBright)
+    }
+}
+
 @Composable
 fun NmaxConnectTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
     dynamicColor: Boolean = true,
     content: @Composable () -> Unit,
 ) {
-    val base = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        }
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
-    }
-    // Google Settings look in light mode: toned page, near-white cards. Cards use surfaceContainerLow everywhere.
-    val colorScheme = if (darkTheme) {
-        base
-    } else {
-        base.copy(background = base.surfaceContainer, surface = base.surfaceContainer, surfaceContainerLow = base.surfaceBright)
-    }
-
     MaterialTheme(
-        colorScheme = colorScheme,
+        colorScheme = appColorScheme(darkTheme, dynamicColor),
         typography = AppTypography,
         shapes = AppShapes,
         content = content

@@ -4,6 +4,9 @@ import androidx.compose.ui.graphics.Color
 
 /** Congestion on route lines (Google Maps convention). Map layers only: no M3 role means "traffic". */
 object TrafficColors {
+    /** Clear road ahead and the ridden part, as Google's trip progress bar draws them. */
+    val Clear = Color(0xFF1A73E8)
+    val Passed = Color(0xFF9AA0A6)
     val Moderate = Color(0xFFF29900)
     val Heavy = Color(0xFFD93025)
     val Severe = Color(0xFF8E1F14)

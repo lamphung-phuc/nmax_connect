@@ -7,7 +7,10 @@ import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.graphics.drawable.toBitmap
 import com.lampp.nmaxconnect.core.di.IoDispatcher
+import com.lampp.nmaxconnect.core.gmaps.GmapsModClient
+import com.lampp.nmaxconnect.core.gmaps.GmapsNotification
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
 import kotlinx.coroutines.CoroutineDispatcher
@@ -48,6 +51,23 @@ class DashNotificationListener : NotificationListenerService() {
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification) {
+        if (isGmapsNav(sbn)) onGmapsNav(sbn.notification) else forward(sbn)
+    }
+
+    private fun onGmapsNav(n: Notification) {
+        val e = n.extras
+        _gmapsNav.value = GmapsNotification(
+            title = e.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty(),
+            text = e.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty(),
+            subText = e.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString().orEmpty(),
+            critical = e.getCharSequence(EXTRA_SHORT_CRITICAL_TEXT)?.toString().orEmpty(),
+            progress = e.getInt(Notification.EXTRA_PROGRESS),
+            progressMax = e.getInt(Notification.EXTRA_PROGRESS_MAX),
+            arrow = runCatching { n.getLargeIcon()?.loadDrawable(this)?.toBitmap() }.getOrNull(),
+        )
+    }
+
+    private fun forward(sbn: StatusBarNotification) {
         val n = sbn.notification
         val dash = toDashNotification(
             packageName = sbn.packageName,
@@ -66,6 +86,13 @@ class DashNotificationListener : NotificationListenerService() {
         scope.launch { ccu.sendNotification(dash) }
     }
 
+    override fun onNotificationRemoved(sbn: StatusBarNotification) {
+        if (isGmapsNav(sbn)) _gmapsNav.value = null
+    }
+
+    private fun isGmapsNav(sbn: StatusBarNotification) =
+        sbn.packageName == GmapsModClient.GMAPS_HOST && sbn.notification.category == Notification.CATEGORY_NAVIGATION
+
     override fun onDestroy() {
         scope.cancel()
         super.onDestroy()
@@ -74,7 +101,14 @@ class DashNotificationListener : NotificationListenerService() {
     companion object {
         private const val SENT_MEMORY = 64
 
+        private const val EXTRA_SHORT_CRITICAL_TEXT = "android.shortCriticalText" // Notification's constant is API 36
+
         private val _connected = MutableStateFlow(false)
+
+        private val _gmapsNav = MutableStateFlow<GmapsNotification?>(null)
+
+        /** The patched Google Maps' navigation notification while it guides; null otherwise. */
+        val gmapsNav: StateFlow<GmapsNotification?> = _gmapsNav.asStateFlow()
 
         /** Android has bound the listener. False with access granted = an OEM autostart block (MIUI, ColorOS, …). */
         val connected: StateFlow<Boolean> = _connected.asStateFlow()

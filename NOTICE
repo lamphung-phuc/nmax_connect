@@ -1,0 +1,33 @@
+NmaxConnect
+Copyright (C) 2026 Lam Phung - https://github.com/lamphung-phuc/nmax_connect
+
+NmaxConnect is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License version 3 (see LICENSE), with the
+additional terms below. It comes with NO WARRANTY.
+
+Third-party code
+----------------
+- app/src/main/java/com/lampp/nmaxconnect/feature/map/ is derived from Vela
+  (https://github.com/PimpinPumpkin/Vela), GPL-3.0, Copyright (C) the Vela
+  authors. The additional terms below do not apply to Vela's own code, only
+  to what was changed or added in this repository.
+- Libraries pulled in by Gradle keep their own licenses.
+
+Additional terms under GNU GPLv3 section 7
+------------------------------------------
+These terms apply to the material Lam Phung wrote and to any work containing it.
+
+1. Attribution (section 7b). Keep this NOTICE file in every copy of the source
+   code and of works based on it. A work that contains this material and
+   displays Appropriate Legal Notices (an About, Credits or Licenses screen, or
+   the like) must show in them, visible to users:
+   "Based on NmaxConnect by Lam Phung - https://github.com/lamphung-phuc/nmax_connect"
+
+2. No misrepresentation (section 7c). You may not claim or imply that you are
+   the original author of this material. Modified versions must be clearly
+   marked as modified, must not be presented as the original, and must not be
+   named "NmaxConnect" or a confusingly similar name.
+
+3. No trademark rights (section 7e). This license grants no right to use the
+   name "NmaxConnect" or its logo. NMAX and Yamaha are trademarks of Yamaha
+   Motor Co., Ltd.; this project is not affiliated with Yamaha.
